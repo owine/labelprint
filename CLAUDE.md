@@ -165,10 +165,10 @@ release notes and version bump. PRs are squash-merged.
 
 Renovate extends the `owine/renovate-config` presets (base, automerge, go, docker, alpine). The apk pins track the
 Alpine line set by `branch=v3.XX` in `.github/renovate.json`. When the Alpine base crosses a release line, bump the base
-tag and digest, every apk pin, and that `branch=` in one PR.
+tag and digest, every apk pin, that `branch=` and `alpine-branch` in `.github/workflows/apk-arch-rerun.yml` in one PR.
 
-A package that's already in the base image, directly or through its apk origin (e.g. openssl → libcrypto3/libssl3;
-today `zlib`, for CVE-2026-4738), is pinned only to pull a repository fix in before an `alpine:3.24.x` image ships it. CI's "Flag apk pins the base image already satisfies" step warns once the
+A package that's already in the base image, directly or through its apk origin (e.g. openssl → libcrypto3/libssl3),
+is pinned only to pull a repository fix in before a new base image of that release line ships it. CI's "Flag apk pins the base image already satisfies" step warns once the
 base has caught up; then drop the pin (and its Dockerfile comment) in the PR that bumps the base. On `main`, the
 `apk-pin-issue` job keeps an issue labelled `apk-pin-satisfied` open while any pin is satisfied, and closes it once none
 are.

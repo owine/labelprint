@@ -25,6 +25,6 @@ jobs:
     with:
       workflow: ci.yml          # the workflow that builds the image on PRs
       dockerfile: Dockerfile
-      alpine-branch: v3.24      # same as branch= in the apk registryUrls
+      alpine-branch: v3.25      # same as branch= in the apk registryUrls
       # arches: x86_64 aarch64  (default; Alpine's names, not Docker's)
       # components: main community  (default)

@@ -173,7 +173,7 @@ jobs:
       # other leg's value survives.
       apk-closure-amd64: ${{ steps.apk.outputs.key-amd64 }}
       apk-closure-arm64: ${{ steps.apk.outputs.key-arm64 }}
-      # Identical on both legs (same Dockerfile, same base, same 3.24
+      # Identical on both legs (same Dockerfile, same base, same Alpine
       # repository, and the check doesn't depend on the arch), so whichever
       # leg's value wins is fine for apk-pin-issue.
       pin-findings: ${{ steps.pincheck.outputs.findings }}
@@ -225,8 +225,8 @@ jobs:
 
       # A pin on a package the base image already has, directly or through its
       # apk origin (e.g. openssl → libcrypto3/libssl3), is only needed until
-      # the base catches up: zlib, for a fix the 3.24 repository has before any
-      # alpine:3.24.x image does. This says when it has: every installed base
+      # the base catches up: a fix the Alpine repository has before any base
+      # image of that release line does. This says when it has: every installed base
       # package from the pin's origin, apk's own version order vs the pin. A
       # warning, not a failure. `apk update` because `apk list <name>` for a
       # package the base doesn't have reads the repository index. The findings
