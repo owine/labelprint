@@ -140,7 +140,9 @@ docker buildx build --platform linux/arm64 -t labelprint:test --load .
 docker run --rm -p 8080:8080 --read-only --cap-drop ALL --tmpfs /tmp labelprint:test
 ```
 
-Lint like CI: `gofmt -l .`, `go vet ./...`, hadolint on `Dockerfile`, `yamllint .github/ deploy/`, actionlint.
+Lint like CI: `gofmt -l .`, `go vet ./...`, hadolint on `Dockerfile`, `yamllint .github/ deploy/`, `npx @kjanat/actionlint@1.17.1`
+(CI's fork; Homebrew's `actionlint` is rhysd 1.7.12, which predates ubuntu-26.04 and rejects its runner labels). It runs
+the `shellcheck` on your PATH, which can be newer than the one in CI's image and report more.
 
 ## CI/CD
 
