@@ -258,7 +258,7 @@ jobs:
               done
             done') || out=PINCHECK-UNAVAILABLE
           printf '%s\n' "$out"
-          if printf '%s\n' "$out" | grep -qx PINCHECK-UNAVAILABLE; then
+          if grep -qx PINCHECK-UNAVAILABLE <<<"$out"; then
             echo "::warning file=Dockerfile::apk pin check skipped: apk update or docker run failed"
             echo "ok=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -306,7 +306,11 @@ jobs:
           [ "$(docker exec lp id -u)" != 0 ]
 
           echo "== Helvetica has a stand-in (carrier PDFs rarely embed it)"
-          docker exec lp fc-match Helvetica | tee /dev/stderr | grep -q Liberation
+          # Captured, not piped into grep -q: under pipefail its early exit can
+          # SIGPIPE the writer and fail a check that matched (SC2337).
+          font=$(docker exec lp fc-match Helvetica)
+          echo "$font"
+          grep -q Liberation <<<"$font"
 
           echo "== pdf renders inside the container"
           curl -fsS -F file=@testdata/label-2page.pdf http://localhost:8080/api/preview \
@@ -319,7 +323,9 @@ jobs:
           for i in 0 1; do
             jq -r "[.pages[].labelImages[]][$i].image" ups.json | sed 's|^data:image/png;base64,||' \
               | base64 -d > label.png
-            file label.png | tee /dev/stderr | grep -q '812 x 1218'
+            info=$(file label.png)
+            echo "$info"
+            grep -q '812 x 1218' <<<"$info"
           done
 
           echo "== images go through the label pipeline (decoded and wrapped in the container)"
@@ -328,7 +334,9 @@ jobs:
             and ([.pages[].labelImages[].method] == ["native"])' img.json >/dev/null
           jq -r '.pages[0].labelImages[0].image' img.json | sed 's|^data:image/png;base64,||' \
             | base64 -d > label.png
-          file label.png | tee /dev/stderr | grep -q '812 x 1218'
+          info=$(file label.png)
+          echo "$info"
+          grep -q '812 x 1218' <<<"$info"
 
           echo "== zpl renders inside the container (zebrash, embedded fonts)"
           curl -fsS -F file=@testdata/sample.zpl http://localhost:8080/api/preview \
@@ -343,7 +351,8 @@ jobs:
           [ "$code" = 403 ]
 
           echo "== csp header"
-          curl -fsSI http://localhost:8080/ | grep -qi "content-security-policy: default-src 'self'"
+          headers=$(curl -fsSI http://localhost:8080/)
+          grep -qi "content-security-policy: default-src 'self'" <<<"$headers"
 
       - name: Container logs
         if: always()
