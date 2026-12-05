@@ -15,7 +15,7 @@
   },
   "packageRules": [
     {
-      "description": "Alpine apk pins are extracted by Renovate's built-in dockerfile manager (>= 44.96.0) as datasource `apk`; the :alpine preset supplies the grouping, rangeStrategy and automerge posture but stays release-line agnostic, so this URL and `alpine-branch` in .github/workflows/apk-arch-rerun.yml are the only places the Alpine release line is written. Bump `branch=v3.25` (and `alpine-branch` with it) when the base image crosses a release line (3.25 -> 3.26). `components=main,community` merges both indexes in a single lookup (registryStrategy 'merge'), so community packages need no separate registryUrls override.",
+      "description": "Alpine apk pins are extracted by Renovate's built-in dockerfile manager (>= 44.96.0) as datasource `apk`; the :alpine preset supplies the grouping, rangeStrategy and automerge posture but stays release-line agnostic, so this URL's `branch=` is the only place the Alpine release line is written (the apk arch-lag rerun reads the line from the Dockerfile). Bump `branch=v3.25` when the base image crosses a release line (3.25 -> 3.26). `components=main,community` merges both indexes in a single lookup (registryStrategy 'merge'), so community packages need no separate registryUrls override.",
       "matchDatasources": [
         "apk"
       ],
