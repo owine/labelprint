@@ -24,6 +24,7 @@ func detect46(m *mask, images ...image.Rectangle) ([]found, bool) {
 }
 
 func TestDetectTwoLabels(t *testing.T) {
+	t.Parallel()
 	// Letter landscape (550×425): two 4×6 labels with 1.5 in between
 	m := maskOf(550, 425, image.Rect(40, 60, 240, 360), image.Rect(315, 60, 515, 360))
 	got, fallback := detect46(m)
@@ -36,6 +37,7 @@ func TestDetectTwoLabels(t *testing.T) {
 }
 
 func TestDetectDropsSmallBlocks(t *testing.T) {
+	t.Parallel()
 	// a label and a 2 × 0.4 in block of text beside it
 	m := maskOf(550, 425, image.Rect(40, 60, 240, 360), image.Rect(300, 100, 400, 120))
 	got, fallback := detect46(m)
@@ -45,6 +47,7 @@ func TestDetectDropsSmallBlocks(t *testing.T) {
 }
 
 func TestDetectKeepsALabelWhole(t *testing.T) {
+	t.Parallel()
 	// one label made of two halves with a 0.4 in white band between: it's
 	// label-sized as a whole, so it must not be split
 	m := maskOf(300, 400, image.Rect(50, 50, 250, 190), image.Rect(50, 210, 250, 350))
@@ -55,6 +58,7 @@ func TestDetectKeepsALabelWhole(t *testing.T) {
 }
 
 func TestDetectFallback(t *testing.T) {
+	t.Parallel()
 	// two lines of text 6 in apart: 5 × 6.2 in as a block, too tall to be a label
 	text := maskOf(425, 550, image.Rect(50, 50, 300, 60), image.Rect(50, 350, 300, 360))
 	got, fallback := detect46(text)
@@ -81,6 +85,7 @@ func TestDetectFallback(t *testing.T) {
 }
 
 func TestDetectDocTab(t *testing.T) {
+	t.Parallel()
 	// a 6 × 4 in label, a 0.2 in gutter, then a 0.8 in tab: 7 in long (1.17×)
 	label, tab := image.Rect(10, 10, 310, 210), image.Rect(320, 60, 360, 160)
 	m := maskOf(400, 300, label, tab)
@@ -123,6 +128,7 @@ func outline(r image.Rectangle, w int, sides bool) []image.Rectangle {
 }
 
 func TestDetectFramedBlock(t *testing.T) {
+	t.Parallel()
 	// A 6 × 4 in label and a 1 in block of other ink 0.6 in beside it, with a
 	// frame hugging both (2 px clear of them). The frame's lines cross the
 	// gutter between them, so the 7.8 in block can't be cut until it's gone.
@@ -157,6 +163,7 @@ func TestDetectFramedBlock(t *testing.T) {
 }
 
 func TestDetectBorderedLabelsKeepTheirBorders(t *testing.T) {
+	t.Parallel()
 	// Two 4 × 6 in labels, each outlined by a 1 px hairline, side by side.
 	// Each is label-sized as it is, so its outline is part of it: stripping
 	// it as a frame would shift the box by a pixel.
@@ -178,6 +185,7 @@ func TestDetectBorderedLabelsKeepTheirBorders(t *testing.T) {
 }
 
 func TestDetectDocTabAtStart(t *testing.T) {
+	t.Parallel()
 	// A label image with its doc tab first: a 0.76 in tab, a 0.94 in gutter,
 	// then a 5.92 × 4.36 in label with a 0.18 in white band through it 1.5 in
 	// from its end. Split at the band, the part before it is nearer 6 in than

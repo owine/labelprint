@@ -15,6 +15,7 @@ const (
 )
 
 func TestClassify(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name, text       string
 		rank             int
@@ -77,6 +78,7 @@ func TestClassify(t *testing.T) {
 }
 
 func TestBestTracking(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name    string
 		texts   []string

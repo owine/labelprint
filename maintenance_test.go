@@ -23,6 +23,7 @@ func postMaintenance(t *testing.T, h http.Handler, body, site string) (*httptest
 }
 
 func TestMaintenanceSendsZPLThroughLPrint(t *testing.T) {
+	t.Parallel()
 	testLabel4x6, err := os.ReadFile("testdata/test-label-4x6.zpl")
 	if err != nil {
 		t.Fatal(err)
@@ -80,6 +81,7 @@ func TestMaintenanceSendsZPLThroughLPrint(t *testing.T) {
 }
 
 func TestMaintenanceRejectsAnythingElse(t *testing.T) {
+	t.Parallel()
 	for _, body := range []string{
 		`{"action":"selftest"}`,
 		`{"action":"calibrate"}`, // left out on purpose: see maintenanceActions
@@ -114,6 +116,7 @@ func TestMaintenanceRejectsAnythingElse(t *testing.T) {
 }
 
 func TestMaintenanceCrossSiteRejected(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	rec, _ := postMaintenance(t, h, `{"action":"feed"}`, "cross-site")
 	if rec.Code != http.StatusForbidden {
@@ -125,6 +128,7 @@ func TestMaintenanceCrossSiteRejected(t *testing.T) {
 }
 
 func TestMaintenanceGetNotAllowed(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/printer/maintenance?action=feed", nil))
@@ -137,6 +141,7 @@ func TestMaintenanceGetNotAllowed(t *testing.T) {
 }
 
 func TestMaintenanceShowsLPrintError(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	fake.printStatus, fake.printMessage = 0x0507, "Printer busy."
 	rec, out := postMaintenance(t, h, `{"action":"feed"}`, "same-origin")
@@ -149,6 +154,7 @@ func TestMaintenanceShowsLPrintError(t *testing.T) {
 }
 
 func TestMaintenanceWhenLPrintDown(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t, func(c *config) { c.LPrintURI = "ipp://127.0.0.1:1/ipp/print/x" })
 	rec, out := postMaintenance(t, h, `{"action":"feed"}`, "same-origin")
 	if rec.Code != http.StatusBadGateway || !strings.Contains(out["error"].(string), "can't reach lprint") {

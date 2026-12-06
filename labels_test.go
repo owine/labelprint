@@ -46,6 +46,7 @@ func assertPureLabel(t *testing.T, g *image.Gray, cv canvas) {
 }
 
 func TestCanvasFor(t *testing.T) {
+	t.Parallel()
 	m, _ := mediaSize("na_index-4x6_4x6in")
 	if c := canvasFor(m, true, 203); c != canvas46 {
 		t.Fatalf("got %+v", c)
@@ -56,6 +57,7 @@ func TestCanvasFor(t *testing.T) {
 }
 
 func TestRuns(t *testing.T) {
+	t.Parallel()
 	got := runs([]int{1, 2, 3, 7, 9, 10})
 	want := [][2]int{{1, 3}, {7, 7}, {9, 10}}
 	if len(got) != len(want) {
@@ -69,6 +71,7 @@ func TestRuns(t *testing.T) {
 }
 
 func TestRenderPages(t *testing.T) {
+	t.Parallel()
 	doc := openTest(t, makeLabelPDF(3))
 	out, err := doc.renderPages(context.Background(), []int{1, 3}, 50, true)
 	if err != nil {
@@ -87,6 +90,7 @@ func TestRenderPages(t *testing.T) {
 }
 
 func TestRenderLabelTurnsLandscapeLabels(t *testing.T) {
+	t.Parallel()
 	doc := openTest(t, fix2up())
 	// the top 6 × 4 in label, with a little margin
 	g, scale, err := doc.renderLabel(context.Background(), 1, boxIn(8.5, 11, 1.2, 0.7, 6.1, 4.1), canvas46)
@@ -116,6 +120,7 @@ func TestRenderLabelTurnsLandscapeLabels(t *testing.T) {
 }
 
 func TestRenderLabelKeepsTrueSize(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	doc := openTest(t, fix2up())
 	b := mustPlan(t, doc, ctx, []int{1}, opts46)[0].Boxes[0] // the top 6 × 4 in label, padded
@@ -139,6 +144,7 @@ func TestRenderLabelKeepsTrueSize(t *testing.T) {
 }
 
 func TestRenderLabelShrinksToFit(t *testing.T) {
+	t.Parallel()
 	doc := openTest(t, fixWide()) // 6.25 × 4 in
 	g, scale, err := doc.renderLabel(context.Background(), 1, box{0, 0, 1, 1}, canvas46)
 	if err != nil {
@@ -153,6 +159,7 @@ func TestRenderLabelShrinksToFit(t *testing.T) {
 }
 
 func TestRenderLabelNeverEnlarges(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	doc := openTest(t, fixSmallLabel()) // 3 × 5 in on 4 × 6 media
 	pl := mustPlan(t, doc, ctx, []int{1}, opts46)[0]
@@ -207,6 +214,7 @@ func wantBoxIn(t *testing.T, doc *pdfDoc, page int, got box, x, y, w, h float64)
 }
 
 func TestPlanFixtures(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	type want struct{ x, y, w, h float64 }
 	cases := []struct {
@@ -248,6 +256,7 @@ func TestPlanFixtures(t *testing.T) {
 }
 
 func TestPlanDocTabs(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, c := range []struct {
 		name       string
@@ -292,6 +301,7 @@ func TestPlanDocTabs(t *testing.T) {
 }
 
 func TestPlanFramedTabFirst(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	doc := openTest(t, fixFramedTabFirst())
 	pl := mustPlan(t, doc, ctx, []int{1, 2}, opts46)
@@ -312,6 +322,7 @@ func TestPlanFramedTabFirst(t *testing.T) {
 }
 
 func TestPlanOverrides(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	doc := openTest(t, makeLabelPDF(2))
 	o := opts46
@@ -331,6 +342,7 @@ func TestPlanOverrides(t *testing.T) {
 }
 
 func TestLabelMethods(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	doc := openTest(t, fixUPS2up(true, 200))
 	for _, b := range mustPlan(t, doc, ctx, []int{1}, opts46)[0].Boxes {
@@ -354,6 +366,7 @@ func TestLabelMethods(t *testing.T) {
 }
 
 func TestPlanSkipsPagesWithoutLabels(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	doc := openTest(t, fixLabelThenText())
 	pl := mustPlan(t, doc, ctx, []int{1, 2}, opts46)
@@ -385,6 +398,7 @@ func TestPlanSkipsPagesWithoutLabels(t *testing.T) {
 }
 
 func TestPlanEditedPageCountsAsLabelsWhenAllFellBack(t *testing.T) {
+	t.Parallel()
 	var b pdfBuilder
 	for range 3 {
 		p := b.page(letter, 0)
@@ -409,6 +423,7 @@ func TestPlanEditedPageCountsAsLabelsWhenAllFellBack(t *testing.T) {
 }
 
 func TestRenderLabelBlankBox(t *testing.T) {
+	t.Parallel()
 	doc := openTest(t, fix2up())
 	// the white gutter between the two labels
 	g, scale, err := doc.renderLabel(context.Background(), 1, boxIn(8.5, 11, 1.5, 4.9, 5, 0.6), canvas46)
@@ -457,6 +472,7 @@ func TestHugePagesAreRefusedBeforeRendering(t *testing.T) {
 // A skipped page's fallback box is the page's ink, padded, so it can be
 // smaller than a crop may be; the page grows it before sending it as crops.
 func TestFallbackBoxCanBeUnderTheCropMinimum(t *testing.T) {
+	t.Parallel()
 	doc := openTest(t, fixLabelThenOneLine())
 	pl := mustPlan(t, doc, context.Background(), []int{1, 2}, opts46)[1]
 	if !pl.Skip || len(pl.Boxes) != 1 || pl.Boxes[0].H*11 >= minBoxIn {
@@ -470,6 +486,7 @@ func TestFallbackBoxCanBeUnderTheCropMinimum(t *testing.T) {
 }
 
 func TestRenderNamesTheImage(t *testing.T) {
+	t.Parallel()
 	doc := openTest(t, fixHugePages())
 	doc.noun = docNoun{image: true}
 	_, err := doc.renderPages(context.Background(), []int{1}, 203, false)

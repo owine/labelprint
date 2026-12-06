@@ -56,7 +56,31 @@ func getCheck(t *testing.T, h http.Handler, ctx context.Context, token string) (
 	return rec.Code, r
 }
 
+// checkResults polls a preview's barcode check until it's done. Each label
+// gets up to testCheckTimeout, so waiting for one more than the labels means
+// a slow check ends as timeouts rather than outlasting the poll.
+func checkResults(t *testing.T, h http.Handler, out map[string]any) []checkLabel {
+	t.Helper()
+	tok, _ := out["check"].(string)
+	if tok == "" {
+		t.Fatal("no check token")
+	}
+	labels, _ := out["labels"].(float64)
+	var r checkReply
+	for deadline := time.Now().Add(time.Duration(labels+1) * testCheckTimeout); !r.Done && time.Now().Before(deadline); {
+		var code int
+		if code, r = getCheck(t, h, t.Context(), tok); code != 200 {
+			t.Fatalf("poll status %d", code)
+		}
+	}
+	if !r.Done {
+		t.Fatal("the check didn't finish")
+	}
+	return r.Labels
+}
+
 func TestPreviewBarcodeCheck(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, h := newTestServer(t)
 	rec, out := post(t, h, "/api/preview", "labels.pdf", fixBarcodes(t), map[string]string{"media": "na_index-4x6_4x6in"})
@@ -66,27 +90,17 @@ func TestPreviewBarcodeCheck(t *testing.T) {
 	if out["labels"] != 3.0 {
 		t.Fatalf("labels = %v, want 3", out["labels"])
 	}
-	tok, _ := out["check"].(string)
-	if tok == "" {
-		t.Fatalf("no check token: %s", rec.Body)
-	}
-	var r checkReply
-	for deadline := time.Now().Add(30 * time.Second); !r.Done && time.Now().Before(deadline); {
-		var code int
-		if code, r = getCheck(t, h, t.Context(), tok); code != 200 {
-			t.Fatalf("poll status %d", code)
-		}
-	}
+	got := checkResults(t, h, out)
 	want := []checkLabel{
 		{Page: 1, Index: 0, labelCheck: labelCheck{Status: checkOK, Carrier: "UPS", Tracking: fakeUPS}},
 		{Page: 1, Index: 1, labelCheck: labelCheck{Status: checkOK, Carrier: "USPS", Tracking: fakeIMpb22}},
 		{Page: 2, Index: 0, labelCheck: labelCheck{Status: checkReads}},
 	}
-	if !r.Done || len(r.Labels) != len(want) {
-		t.Fatalf("reply %+v", r)
+	if len(got) != len(want) {
+		t.Fatalf("labels %+v", got)
 	}
 	for i, w := range want {
-		g := r.Labels[i]
+		g := got[i]
 		if g.Page != w.Page || g.Index != w.Index || g.Status != w.Status || g.Carrier != w.Carrier || g.Tracking != w.Tracking {
 			t.Errorf("label %d: %+v, want %+v", i, g, w)
 		}
@@ -95,6 +109,7 @@ func TestPreviewBarcodeCheck(t *testing.T) {
 
 // An error path holds nothing: no token in the reply, nothing in the store.
 func TestPreviewErrorHasNoCheck(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, s := newTestServerS(t)
 	h := s.routes()
@@ -107,6 +122,7 @@ func TestPreviewErrorHasNoCheck(t *testing.T) {
 // A preview whose label PNGs are over the budget on their own gets no token,
 // and the page shows no check.
 func TestPreviewOverCheckBudget(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, s := newTestServerS(t)
 	s.checks.maxBytes = 100
@@ -117,13 +133,15 @@ func TestPreviewOverCheckBudget(t *testing.T) {
 }
 
 func TestCheckEndpointUnknownToken(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	if code, _ := getCheck(t, h, t.Context(), "NOPE"); code != http.StatusNotFound {
 		t.Errorf("status %d, want 404", code)
 	}
 }
 
-// A client that goes away ends its long poll at once, not after 8 s.
+// A client that goes away ends its long poll at once, not after 8 s. Not
+// parallel: it times the handler against 1 s.
 func TestCheckEndpointClientGone(t *testing.T) {
 	_, s := newTestServerS(t)
 	dec, _, _ := blockingDecode(t)
@@ -140,6 +158,7 @@ func TestCheckEndpointClientGone(t *testing.T) {
 
 // ZPL gets its tracking from the source, and no check token.
 func TestPreviewZPLTracking(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	zpl := "^XA^FO50,50^BY3^BCN,200,Y,N,N^FD>:1ZA1B2C3>54567890123^FS^XZ"
 	rec, out := post(t, h, "/api/preview", "label.zpl", []byte(zpl), nil)

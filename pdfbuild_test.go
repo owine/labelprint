@@ -447,6 +447,7 @@ func isBlackAt(img image.Image, x, y int) bool {
 // The builder's coordinates must land where they're drawn whatever the
 // /Rotate and CropBox, or every fixture test below is testing nothing.
 func TestBuilderFrames(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	cases := []struct {
 		name           string

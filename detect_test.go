@@ -22,6 +22,7 @@ P1
 `
 
 func TestDetectKind(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, data string
 		want       docKind
@@ -82,12 +83,14 @@ func TestDetectKind(t *testing.T) {
 }
 
 func TestCountZPLLabels(t *testing.T) {
+	t.Parallel()
 	if n := countZPLLabels([]byte("^XA^XZ\n^xa^xz^XA^FD^XZ")); n != 3 {
 		t.Fatalf("got %d", n)
 	}
 }
 
 func TestRepeatZPL(t *testing.T) {
+	t.Parallel()
 	if got := string(repeatZPL([]byte("^XA^XZ"), 3)); got != "^XA^XZ\n^XA^XZ\n^XA^XZ\n" {
 		t.Fatalf("got %q", got)
 	}
@@ -101,6 +104,7 @@ func TestRepeatZPL(t *testing.T) {
 }
 
 func TestParsePageRange(t *testing.T) {
+	t.Parallel()
 	ok := map[string][]int{
 		"":          {1, 2, 3, 4, 5},
 		"all":       {1, 2, 3, 4, 5},
@@ -129,6 +133,7 @@ func TestParsePageRange(t *testing.T) {
 }
 
 func TestDetectEPL2Message(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"a.epl", "a.txt", "a.zpl", "a"} {
 		_, err := detectKind(name, []byte(epl2Sample))
 		if !errors.Is(err, errEPL2) || !strings.Contains(err.Error(), "choose ZPL or PDF") {
@@ -141,6 +146,7 @@ func TestDetectEPL2Message(t *testing.T) {
 }
 
 func TestDetectEPL2SetupFirst(t *testing.T) {
+	t.Parallel()
 	for _, d := range []string{
 		"I8,A,001\nOD\nJF\nZB\nq812\nQ1218,24\nN\nA50,50,0,3,1,1,N,\"x\"\nP1\n",
 		"\r\nOD\r\nN\r\nP1\r\n",
@@ -155,6 +161,7 @@ func TestDetectEPL2SetupFirst(t *testing.T) {
 // What an upload's kind is served or sent as, and which kinds go through the
 // label pipeline as images.
 func TestImageKinds(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		kind  docKind
 		mime  string

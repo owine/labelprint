@@ -12,6 +12,7 @@ import (
 func near(a, b, tol float64) bool { return math.Abs(a-b) <= tol }
 
 func TestHTMLOffsetTable(t *testing.T) {
+	t.Parallel()
 	// The boxes the design doc's table was checked with against real renders.
 	m, c := [4]float64{10, 20, 622, 812}, [4]float64{46, 70, 510, 720}
 	want := map[int][2]float64{0: {36, 92}, 90: {50, 36}, 180: {112, 50}, 270: {92, 112}}
@@ -24,6 +25,7 @@ func TestHTMLOffsetTable(t *testing.T) {
 }
 
 func TestParsePageGeoms(t *testing.T) {
+	t.Parallel()
 	out := []byte(`Pages:          2
 Page    1 size:     612.00 x 792.00 pts (letter)
 Page    1 rot:      90
@@ -50,6 +52,7 @@ Page    2 CropBox:      0.00     0.00   288.00   432.00
 }
 
 func TestOpenReadsGeometry(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	r := newPDFRenderer(203, discardLog)
 	doc, err := r.open(context.Background(), fixUPS2up(true, 200))
@@ -66,6 +69,7 @@ func TestOpenReadsGeometry(t *testing.T) {
 }
 
 func TestBoxPixels(t *testing.T) {
+	t.Parallel()
 	b := box{X: 0.1, Y: 0.25, W: 0.5, H: 0.5}
 	if r := b.pixels(100, 200); r.Min.X != 10 || r.Min.Y != 50 || r.Max.X != 60 || r.Max.Y != 150 {
 		t.Fatalf("got %v", r)
@@ -76,6 +80,7 @@ func TestBoxPixels(t *testing.T) {
 }
 
 func TestParseCrops(t *testing.T) {
+	t.Parallel()
 	inch := func(int) (float64, float64) { return 8.5, 11 }
 	sel := []int{1, 2}
 	got, _, err := parseCrops(`{"1": [[0.1, 0.1, 0.5, 0.5]], "7": [[0,0,0.01,0.01]]}`, sel, inch, docNoun{})
@@ -113,6 +118,7 @@ func TestParseCrops(t *testing.T) {
 // leaving the number out. The flips come back indexed like the boxes, and nil
 // when nothing is flipped, so a request without them is planned as before.
 func TestParseCropsFlips(t *testing.T) {
+	t.Parallel()
 	inch := func(int) (float64, float64) { return 8.5, 11 }
 	sel := []int{1, 2}
 	boxes, flips, err := parseCrops(`{"1": [[0.1, 0.1, 0.5, 0.4], [0.1, 0.5, 0.5, 0.4, 0]]}`, sel, inch, docNoun{})
@@ -145,6 +151,7 @@ func TestParseCropsFlips(t *testing.T) {
 }
 
 func TestParseLayout(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{"": "auto", "auto": "auto", "page": "page"} {
 		if got, err := parseLayout(in); got != want || err != nil {
 			t.Errorf("%q: %q %v", in, got, err)
@@ -159,6 +166,7 @@ func TestParseLayout(t *testing.T) {
 // can come back with x + w = 1.0001. That's on the page (and clamped); a box
 // really past the edge isn't.
 func TestCropsAtThePageEdge(t *testing.T) {
+	t.Parallel()
 	inch := func(int) (float64, float64) { return 8.5, 11 }
 	got, _, err := parseCrops(`{"1": [[0.5, 0.4, 0.5001, 0.6001]]}`, []int{1}, inch, docNoun{})
 	if err != nil {
@@ -181,6 +189,7 @@ func TestCropsAtThePageEdge(t *testing.T) {
 
 // An image is one page to the pipeline, and its messages say "the image".
 func TestParseCropsNamesTheImage(t *testing.T) {
+	t.Parallel()
 	inch := func(int) (float64, float64) { return 4, 6 }
 	for v, want := range map[string]string{
 		`{"1": [[0.6, 0, 0.5, 0.5]]}`: "box 1 on the image runs off the image",

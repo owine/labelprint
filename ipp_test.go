@@ -7,6 +7,7 @@ import (
 )
 
 func TestRequestRoundTrip(t *testing.T) {
+	t.Parallel()
 	req := newIPPRequest(opPrintJob, 42, "ipp://h:8000/ipp/print/q", "alice")
 	req.str(tagName, "job-name", "label.pdf")
 	req.strs(tagKeyword, "requested-attributes", "a", "b", "c")
@@ -44,6 +45,7 @@ func TestRequestRoundTrip(t *testing.T) {
 }
 
 func TestParseTruncatedNeverPanics(t *testing.T) {
+	t.Parallel()
 	req := newIPPRequest(opGetJobs, 1, "ipp://h/q", "u")
 	req.strs(tagKeyword, "requested-attributes", "job-id", "job-name")
 	full, _ := req.bytes()
@@ -58,6 +60,7 @@ func TestParseTruncatedNeverPanics(t *testing.T) {
 }
 
 func TestParseRejectsOrphanValue(t *testing.T) {
+	t.Parallel()
 	// header, operation group, then a value with an empty name and no attribute before it
 	b := []byte{2, 0, 0, 0, 0, 0, 0, 1, tagOperationGroup, tagKeyword, 0, 0, 0, 1, 'x', tagEndOfAttributes}
 	if _, err := parseIPP(b); err == nil {
@@ -66,6 +69,7 @@ func TestParseRejectsOrphanValue(t *testing.T) {
 }
 
 func TestDateTime(t *testing.T) {
+	t.Parallel()
 	// 2026-11-06 09:49:28.5 -05:00 == 14:49:28.5Z
 	a := &ippAttr{Values: [][]byte{{0x07, 0xEA, 11, 6, 9, 49, 28, 5, '-', 5, 0}}}
 	want := time.Date(2026, 11, 6, 14, 49, 28, 500_000_000, time.UTC)
@@ -75,6 +79,7 @@ func TestDateTime(t *testing.T) {
 }
 
 func TestTruncateUTF8(t *testing.T) {
+	t.Parallel()
 	s := "naïve" // ï is 2 bytes at offset 2
 	if got := truncateUTF8(s, 3); got != "na" {
 		t.Fatalf("got %q", got)
@@ -85,6 +90,7 @@ func TestTruncateUTF8(t *testing.T) {
 }
 
 func TestClientEndpoint(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"ipp://192.0.2.10:8000/ipp/print/Zebra-GX420t": "http://192.0.2.10:8000/ipp/print/Zebra-GX420t",
 		"ipp://printer.lan/ipp/print/x":                "http://printer.lan:631/ipp/print/x",
@@ -110,6 +116,7 @@ func TestClientEndpoint(t *testing.T) {
 }
 
 func TestIPPErrorMessage(t *testing.T) {
+	t.Parallel()
 	e := &ippError{Status: 0x040A, Message: "Unsupported format 'application/pdf'."}
 	want := "lprint said client-error-document-format-not-supported: Unsupported format 'application/pdf'."
 	if e.Error() != want {

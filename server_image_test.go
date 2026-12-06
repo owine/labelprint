@@ -78,6 +78,7 @@ func decodeJob(t *testing.T, m *ippMessage) *image.Gray {
 }
 
 func TestPreviewAndPrintNativeImage(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	data := label200ppi(t)
@@ -122,6 +123,7 @@ func TestPreviewAndPrintNativeImage(t *testing.T) {
 }
 
 func TestImageDocTab(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	data := upsTabPNG(t)
@@ -181,6 +183,7 @@ func TestImageDocTab(t *testing.T) {
 // A screenshot: no density, an aspect no media matches, and gray in it.
 // Detection still finds the label, which is rendered and thresholded.
 func TestImageScreenshotRenders(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	data := screenshotJPEG(t)
@@ -218,6 +221,7 @@ func TestImageScreenshotRenders(t *testing.T) {
 }
 
 func TestPrintGIF(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	rec, out := post(t, h, "/api/preview", "label.gif", labelGIF(t), nil)
@@ -243,6 +247,7 @@ func TestPrintGIF(t *testing.T) {
 }
 
 func TestImageLayoutsAndPages(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	data := label200ppi(t)
@@ -282,6 +287,7 @@ func TestImageLayoutsAndPages(t *testing.T) {
 }
 
 func TestImageWithNoLabelFallsBack(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, h := newTestServer(t)
 	g := newWhite(1000, 1000) // 5 × 5 in at 200 ppi with one small block
@@ -314,6 +320,7 @@ func TestImageDetectionFailsAtPrint(t *testing.T) {
 }
 
 func TestImageErrorsThroughTheAPI(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t) // every one is refused before poppler runs
 	for _, c := range []struct {
 		name, file string
@@ -338,6 +345,7 @@ func TestImageErrorsThroughTheAPI(t *testing.T) {
 // The decode runs inside a pipeline slot: with both held, an image waits
 // (here until its deadline) and is never decoded outside one.
 func TestImageDecodeWaitsForASlot(t *testing.T) {
+	t.Parallel()
 	_, s := newTestServerS(t)
 	s.pdf.deadline = 300 * time.Millisecond
 	h := s.routes()
@@ -364,12 +372,16 @@ func TestImageDecodeWaitsForASlot(t *testing.T) {
 	for _, r := range releases {
 		r()
 	}
+	// The short deadline was only for the requests above. This one must fail
+	// for the bad PNG, not for a busy machine (the tests run in parallel).
+	s.pdf.deadline = pdfRequestTimeout
 	if rec, _ := post(t, h, "/api/preview", "x.png", bad, nil); rec.Code != 415 {
 		t.Errorf("with a slot free: %d %s", rec.Code, rec.Body)
 	}
 }
 
 func TestShareGIF(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	data := labelGIF(t)
 	rec := sharePost(t, h, "label.gif", data, map[string]string{"Accept": "application/json"})
@@ -387,6 +399,7 @@ func TestShareGIF(t *testing.T) {
 // The preview and the print each log the image's ppi and where it came
 // from, and never the filename.
 func TestImageLogs(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, s := newTestServerS(t)
 	var buf bytes.Buffer

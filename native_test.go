@@ -15,6 +15,7 @@ import (
 )
 
 func TestImageListSizes(t *testing.T) {
+	t.Parallel()
 	head := "page   num  type   width height color comp bpc  enc interp  object ID x-ppi y-ppi size ratio\n" +
 		"--------------------------------------------------------------------------------------------\n"
 	row := "   1     0 image     800  1200  gray    1   1  image  no        20  0   200   200 20.2K 2.2%\n"
@@ -50,6 +51,7 @@ func TestImageListSizes(t *testing.T) {
 }
 
 func TestParseHTMLImages(t *testing.T) {
+	t.Parallel()
 	g := pageGeom{Media: letter, Crop: letter}
 	xml := []byte(`<page number="1" position="absolute" top="0" left="0" height="2376" width="1836">
 <text top="10" left="10">a &amp; b <b>broken</text>
@@ -75,6 +77,7 @@ func TestParseHTMLImages(t *testing.T) {
 // pdftohtml positions are MediaBox-relative; pageImages must return them
 // crop-relative for every /Rotate.
 func TestPageImagesCropRelative(t *testing.T) {
+	t.Parallel()
 	for _, rot := range []int{0, 90, 180, 270} {
 		var b pdfBuilder
 		p := b.page([4]float64{10, 20, 622, 812}, rot)
@@ -112,6 +115,7 @@ func assertSourcePixels(t *testing.T, g *image.Gray, src pdfImage, ox, oy int) {
 }
 
 func TestNativeUPS2up(t *testing.T) {
+	t.Parallel()
 	for _, crop := range []bool{false, true} {
 		doc := openTest(t, fixUPS2up(crop, 200))
 		pw, ph := doc.geom(1).inches()
@@ -145,6 +149,7 @@ func assertGray(t *testing.T, got, want *image.Gray, what string) {
 // right and bottom edges (where poppler's render loses the last row and
 // column).
 func TestNativeAllPlacements(t *testing.T) {
+	t.Parallel()
 	src := labelBitmap(400, 600) // 2 × 3 in at 200 ppi
 	for _, at := range [][2]float64{{1, 1}, {1.013, 0.987}} {
 		for turns := range 4 {
@@ -192,6 +197,7 @@ func TestNativeAllPlacements(t *testing.T) {
 }
 
 func TestNativeRefuses(t *testing.T) {
+	t.Parallel()
 	label := func(draw func(p *pdfPage)) []byte {
 		var b pdfBuilder
 		p := b.page(letter, 0)
@@ -271,6 +277,7 @@ func TestNativeRefuses(t *testing.T) {
 // A 300 ppi full-page scan (the USPS shape) is refused on its header's size,
 // without decoding it.
 func TestNativeRefusesBeforeDecoding(t *testing.T) {
+	t.Parallel()
 	var b pdfBuilder
 	b.page(letter, 0).image(labelBitmap(2550, 3300), 0, 0, 8.5, 11, 0)
 	doc := openTest(t, b.bytes())
@@ -290,6 +297,7 @@ func TestNativeRefusesBeforeDecoding(t *testing.T) {
 // pdftohtml copies a DCT stream out as is, so a JPEG whose header claims
 // 60000 × 60000 behind a 100 × 100 dictionary must never be decoded.
 func TestNativeJPEGBomb(t *testing.T) {
+	t.Parallel()
 	var j bytes.Buffer
 	if err := jpeg.Encode(&j, newWhite(100, 100), nil); err != nil {
 		t.Fatal(err)
@@ -317,6 +325,7 @@ func TestNativeJPEGBomb(t *testing.T) {
 }
 
 func TestCompareRender(t *testing.T) {
+	t.Parallel()
 	label := labelBitmap(200, 300).gray()
 	ref := newWhite(240, 340)
 	draw.Draw(ref, label.Rect.Add(image.Pt(20, 20)), label, image.Point{}, draw.Src)
@@ -350,6 +359,7 @@ func TestCompareRender(t *testing.T) {
 }
 
 func TestNativeDocTabShapes(t *testing.T) {
+	t.Parallel()
 	// fixture 8: browser-printed, 206 × 196 ppi, RGB, blank tab. The crop is
 	// the 1202 px label's ink plus the 4 px margin (clamped to the bitmap),
 	// turned to portrait.

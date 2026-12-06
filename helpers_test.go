@@ -59,6 +59,7 @@ func makeLabelPDF(n int) []byte {
 // The CI image smoke test posts these files; keep them in sync with their
 // generators. Regenerate with UPDATE_FIXTURES=1 go test -run Fixture.
 func TestFixtureUpToDate(t *testing.T) {
+	t.Parallel()
 	for path, gen := range map[string]func() []byte{
 		"testdata/label-2page.pdf":  func() []byte { return makeLabelPDF(2) },
 		"testdata/ups-2up.pdf":      func() []byte { return fixUPS2up(true, 200) },
@@ -84,6 +85,7 @@ func TestFixtureUpToDate(t *testing.T) {
 // the synthetic images included, for trying the page by hand. They're
 // synthetic: no real labels.
 func TestWriteFixtures(t *testing.T) {
+	t.Parallel()
 	dir := os.Getenv("FIXTURE_DIR")
 	if dir == "" {
 		t.Skip("set FIXTURE_DIR")

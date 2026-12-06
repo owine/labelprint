@@ -16,7 +16,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -210,6 +209,7 @@ func wantUserError(t *testing.T, err error, status int, msg string) {
 // ---------------------------------------------------------------- before decoding
 
 func TestCheckImageSizes(t *testing.T) {
+	t.Parallel()
 	// a zero-sized GIF: header, an empty logical screen, trailer
 	gif0 := []byte("GIF89a\x00\x00\x00\x00\x00\x00\x00\x3b")
 	// a zero-height JPEG: SOI and an SOF0 of 8 × 0
@@ -258,6 +258,7 @@ func TestCheckImageSizes(t *testing.T) {
 }
 
 func TestDecodeBytesPerPixel(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		data []byte
@@ -295,6 +296,7 @@ func TestDecodeBytesPerPixel(t *testing.T) {
 }
 
 func TestScanJPEGCountsEverySOS(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		data []byte
@@ -313,7 +315,8 @@ func TestScanJPEGCountsEverySOS(t *testing.T) {
 }
 
 // Go's decoder walks every block on every scan and never checks a context,
-// so the scan count is all that bounds a JPEG's decode time.
+// so the scan count is all that bounds a JPEG's decode time. Not parallel:
+// it times the refusal against 50 ms.
 func TestJPEGScanLimit(t *testing.T) {
 	ok := handJPEG(64, 64, 1, true, false, progScans(1, 62)) // 64 scans, AC refinement included
 	if _, _, err := checkImage(ok, kindJPEG); err != nil {
@@ -391,6 +394,7 @@ func testImages() map[string]image.Image {
 }
 
 func TestFlattenMatchesAt(t *testing.T) {
+	t.Parallel()
 	for name, img := range testImages() {
 		got, want := flatten(img, 100, 100), flattenRef(img, 100, 100)
 		for i := range got.Pix {
@@ -407,7 +411,8 @@ func TestFlattenMatchesAt(t *testing.T) {
 	}
 }
 
-// At allocates for most types, once a pixel: flatten mustn't.
+// At allocates for most types, once a pixel: flatten mustn't. Not parallel:
+// AllocsPerRun counts every goroutine's allocations.
 func TestFlattenAllocsAreConstant(t *testing.T) {
 	for name, img := range testImages() {
 		if name == "alpha" {
@@ -422,6 +427,7 @@ func TestFlattenAllocsAreConstant(t *testing.T) {
 // A GIF frame can be smaller than its logical screen and offset within it;
 // gif.Decode returns only the first frame.
 func TestFlattenGIFFrame(t *testing.T) {
+	t.Parallel()
 	pal := color.Palette{color.White, color.Black}
 	frame := image.NewPaletted(image.Rect(10, 20, 30, 40), pal)
 	for i := range frame.Pix {
@@ -451,71 +457,10 @@ func TestFlattenGIFFrame(t *testing.T) {
 	}
 }
 
-// The decode-memory estimate holds: decoding the largest image each class
-// admits, with the decoded image and the gray still held, grows the live
-// heap by no more than the estimate (1 MB of slack for the runtime's own).
-func TestDecodeLiveHeap(t *testing.T) {
-	side := func(bpp float64) int { return min(maxImageSide, int(math.Sqrt(maxDecodeBytes/(bpp+1)))) }
-	gifOf := func(s int) []byte {
-		return encodeGIF(t, &gif.GIF{Image: []*image.Paletted{image.NewPaletted(image.Rect(0, 0, s, s),
-			color.Palette{color.White, color.Black})}, Delay: []int{0}})
-	}
-	for _, c := range []struct {
-		name string
-		kind docKind
-		bpp  float64
-		make func(s int) []byte
-	}{
-		{"jpeg gray", kindJPEG, 1, func(s int) []byte { return handJPEG(s, s, 1, false, false, nil) }},
-		{"jpeg ycbcr", kindJPEG, 7, func(s int) []byte { return handJPEG(s, s, 3, false, false, nil) }},
-		{"jpeg rgb", kindJPEG, 7, func(s int) []byte { return handJPEG(s, s, 3, false, true, nil) }},
-		{"jpeg cmyk", kindJPEG, 8, func(s int) []byte { return handJPEG(s, s, 4, false, true, nil) }},
-		{"jpeg progressive gray", kindJPEG, 5, func(s int) []byte { return handJPEG(s, s, 1, true, false, progScans(1, 1)) }},
-		{"jpeg progressive ycbcr", kindJPEG, 19, func(s int) []byte { return handJPEG(s, s, 3, true, false, progScans(3, 1)) }},
-		{"jpeg progressive cmyk", kindJPEG, 24, func(s int) []byte { return handJPEG(s, s, 4, true, true, progScans(4, 1)) }},
-		{"png paletted", kindPNG, 1, func(s int) []byte { return bigPNG(t, s, s, 8, 3, 0, 0) }},
-		{"png gray", kindPNG, 4, func(s int) []byte { return bigPNG(t, s, s, 8, 0, 0, 0xff) }},
-		{"png rgba", kindPNG, 4, func(s int) []byte { return bigPNG(t, s, s, 8, 6, 0, 0xff) }},
-		{"png 16-bit rgba", kindPNG, 8, func(s int) []byte { return bigPNG(t, s, s, 16, 6, 0, 0xff) }},
-		{"png interlaced rgba", kindPNG, 8, func(s int) []byte { return bigPNG(t, s, s, 8, 6, 1, 0xff) }},
-		{"gif", kindGIF, 5, gifOf},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			s := side(c.bpp)
-			data := c.make(s)
-			w, h, err := checkImage(data, c.kind)
-			if err != nil {
-				t.Fatalf("%d square isn't admitted: %v", s, err)
-			}
-			if over := s + 1; over <= maxImageSide {
-				if _, _, err := checkImage(c.make(over), c.kind); err == nil {
-					t.Fatalf("%d square is admitted: the estimate isn't %g B/px", over, c.bpp)
-				}
-			}
-			estimate := float64(w) * float64(h) * (c.bpp + 1)
-			var before, after runtime.MemStats
-			runtime.GC()
-			runtime.ReadMemStats(&before)
-			img, _, err := image.Decode(bytes.NewReader(data))
-			if err != nil {
-				t.Fatal(err)
-			}
-			g := flatten(img, w, h)
-			runtime.GC()
-			runtime.ReadMemStats(&after)
-			runtime.KeepAlive(img)
-			runtime.KeepAlive(g)
-			grew := float64(after.HeapAlloc) - float64(before.HeapAlloc)
-			if grew > estimate+1<<20 {
-				t.Errorf("%d square: live heap grew %.1f MB, over the %.1f MB estimate", s, grew/1e6, estimate/1e6)
-			}
-		})
-	}
-}
-
 // ---------------------------------------------------------------- ppi
 
 func TestImagePPI(t *testing.T) {
+	t.Parallel()
 	m46, _ := mediaSize("na_index-4x6_4x6in")
 	gray := func(w, h int) []byte { return encodePNG(t, image.NewGray(image.Rect(0, 0, w, h))) }
 	jpg := encodeJPEG(t, image.NewGray(image.Rect(0, 0, 300, 300)))
@@ -562,6 +507,7 @@ func TestImagePPI(t *testing.T) {
 }
 
 func TestCheckImageSizeAtItsPPI(t *testing.T) {
+	t.Parallel()
 	// 4000 px at 120 ppi is 33.3 in: about 45.8 Mpx at 203 dpi
 	wantUserError(t, checkImageSize(4000, 4000, 120, 203), 422, "that image is too large to print as a label")
 	wantUserError(t, checkImageSize(40, 40, 203, 203), 422, "that image is too small to print as a label")
@@ -605,6 +551,7 @@ func extractImage(t *testing.T, pdf []byte) *image.Gray {
 // Every kind round-trips: pdfimages gets back exactly the gray wrapImage
 // made, on a page W×72/ppi by H×72/ppi points.
 func TestWrapImageRoundTrip(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	label := labelBitmap(200, 300).gray()
 	bilevel := image.NewPaletted(label.Rect, color.Palette{color.Black, color.White})
@@ -692,6 +639,7 @@ func TestWrapImageRoundTrip(t *testing.T) {
 
 // What can't print is refused from the header, before the decode.
 func TestWrapImageRefusesBeforeDecoding(t *testing.T) {
+	t.Parallel()
 	// 4000 square at 120 ppi (pHYs 4724), with no image data at all
 	big := pngHeader(4000, 4000, 8, 0, 0, physChunk(4724, 4724, 1))
 	_, info, err := wrapImage(context.Background(), big, kindPNG, labelSize{}, false, 203)

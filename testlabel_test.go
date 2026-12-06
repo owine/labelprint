@@ -29,6 +29,7 @@ func testLabelDPI(name string) int {
 // The label is laid out for the media: ^PW/^LL match it in dots, every
 // element sits inside the margin, and no two overlap.
 func TestTestLabelLayout(t *testing.T) {
+	t.Parallel()
 	for name, media := range testLabelSizes {
 		t.Run(name, func(t *testing.T) {
 			dpi := testLabelDPI(name)
@@ -59,6 +60,7 @@ func TestTestLabelLayout(t *testing.T) {
 
 // A 4×6 label has room for everything the issue asks for.
 func TestTestLabelContent4x6(t *testing.T) {
+	t.Parallel()
 	zpl, err := testLabelZPL(size4x6, 203)
 	if err != nil {
 		t.Fatal(err)
@@ -84,6 +86,7 @@ func TestTestLabelContent4x6(t *testing.T) {
 // use, so the label never sets them, and it's always one copy (LPrint's ZPL
 // driver ignores copies; ^PQ would be the only way).
 func TestTestLabelLeavesSettingsAlone(t *testing.T) {
+	t.Parallel()
 	forbidden := regexp.MustCompile(`(?i)[~^](SD|MD|PR|PQ|JC|JU|MN|MT|JS)`)
 	for name, media := range testLabelSizes {
 		zpl, err := testLabelZPL(media, testLabelDPI(name))
@@ -102,6 +105,7 @@ func TestTestLabelLeavesSettingsAlone(t *testing.T) {
 // Small media drop what doesn't fit, most expendable first; too small for
 // any of it is refused rather than printing a label with nothing to judge.
 func TestTestLabelSmallMedia(t *testing.T) {
+	t.Parallel()
 	zpl, err := testLabelZPL(labelSize{50.8, 25.4}, 203)
 	if err != nil {
 		t.Fatal(err)
@@ -122,6 +126,7 @@ func TestTestLabelSmallMedia(t *testing.T) {
 // The app's own preview draws it without error, at the media size, inside the
 // margin.
 func TestTestLabelPreviews(t *testing.T) {
+	t.Parallel()
 	z := newZPLRenderer(203)
 	for _, name := range []string{"4x6", "4x4", "3x2", "2.25x1.25", "2x1"} {
 		t.Run(name, func(t *testing.T) {
@@ -164,6 +169,7 @@ func TestTestLabelPreviews(t *testing.T) {
 // testdata/test-label-4x6.zpl is what a 4×6 test label sends, for reading in
 // review. Regenerate with UPDATE_FIXTURES=1 go test -run Fixture.
 func TestTestLabelFixture(t *testing.T) {
+	t.Parallel()
 	zpl, err := testLabelZPL(size4x6, 203)
 	if err != nil {
 		t.Fatal(err)

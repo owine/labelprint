@@ -110,6 +110,7 @@ const (
 )
 
 func TestDecodeLabel(t *testing.T) {
+	t.Parallel()
 	horizontal := func(contents string) func(t *testing.T) *image.Gray {
 		return func(t *testing.T) *image.Gray {
 			g := label4x6()
@@ -198,6 +199,7 @@ func TestDecodeLabel(t *testing.T) {
 // ---------------------------------------------------------------- bounds
 
 func TestCheckRefusesTinyImages(t *testing.T) {
+	t.Parallel()
 	never := func(*image.Gray) labelCheck {
 		t.Error("the decoder was called")
 		return labelCheck{Status: checkOK}
@@ -226,6 +228,7 @@ func TestCheckRefusesTinyImages(t *testing.T) {
 // A canvas over maxRenderPx is legitimate (a long roll at a high dpi): it's
 // halved until it fits and checked, never refused.
 func TestCheckDownscalesLargeCanvas(t *testing.T) {
+	t.Parallel()
 	g := newWhite(4000, 5000) // 20 Mpx
 	drawBars(g, code128(t, fakeUPS), 100, 2500, 6, 400, false)
 	var size image.Point
@@ -242,6 +245,7 @@ func TestCheckDownscalesLargeCanvas(t *testing.T) {
 // shrinking can lose a good barcode. One halving and nothing found is still
 // "no barcode".
 func TestCheckHalvedTwiceNoneIsTimeout(t *testing.T) {
+	t.Parallel()
 	none := func(*image.Gray) labelCheck { return labelCheck{Status: checkNone} }
 	if got := checkGray(newWhite(4000, 5000), none); got.Status != checkNone {
 		t.Errorf("one halving: %+v", got)
@@ -252,6 +256,7 @@ func TestCheckHalvedTwiceNoneIsTimeout(t *testing.T) {
 }
 
 func TestCheckRecoversDecoderPanic(t *testing.T) {
+	t.Parallel()
 	got := checkLabelPNG(encodePNG(t, label4x6()), func(*image.Gray) labelCheck { panic("decoded 1ZSECRET") })
 	if got.Status != checkError || !got.panicked || got.Tracking != "" {
 		t.Errorf("got %+v", got)
@@ -259,6 +264,7 @@ func TestCheckRecoversDecoderPanic(t *testing.T) {
 }
 
 func TestHalve(t *testing.T) {
+	t.Parallel()
 	g := image.NewGray(image.Rect(0, 0, 3, 3))
 	copy(g.Pix, []uint8{0, 255, 100, 255, 0, 100, 50, 50, 7})
 	h := halve(g)
