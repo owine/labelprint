@@ -12,6 +12,10 @@ import (
 	"time"
 )
 
+// The tests here don't call t.Parallel: they work with real timers of tens
+// to hundreds of milliseconds, which a busy, race-instrumented process can
+// overrun. Together they take about 3 s.
+
 // syncBuffer is a log sink the store's goroutines can write to while a test
 // reads it.
 type syncBuffer struct {

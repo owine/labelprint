@@ -45,6 +45,7 @@ func assertTurned180(t *testing.T, up, down *image.Gray) {
 // a native label stays native at its ppi, a rendered one keeps its scale.
 // Both fixtures have a block in one corner, so neither is symmetric.
 func TestLabelFlip(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, c := range []struct {
 		name, method string
@@ -78,6 +79,7 @@ func TestLabelFlip(t *testing.T) {
 // plan hands a crops page its flips; detected and whole-page plans have none.
 // A doc tab printed separately is a box of its own, with its own flag.
 func TestPlanFlips(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	doc := openTest(t, makeLabelPDF(2))
 	o := opts46
@@ -156,6 +158,7 @@ func cropsFrom(t *testing.T, out map[string]any, flip func(page, i int) bool) st
 // The preview shows a flipped box's label turned 180°, and print sends
 // exactly the images the preview showed.
 func TestPreviewAndPrintFlip(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	pdf := fixUPS2up(true, 200)
@@ -186,6 +189,7 @@ func TestPreviewAndPrintFlip(t *testing.T) {
 
 // A flipped image label is still the image's own pixels, turned.
 func TestImageFlip(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, h := newTestServer(t)
 	data := label200ppi(t) // testdata/label-200ppi.png
@@ -220,6 +224,7 @@ func checkResults(t *testing.T, h http.Handler, out map[string]any) []checkLabel
 // A flipped label's barcode check gives what the unflipped one does: 1D
 // codes read either way round, and each result keeps its {page, index}.
 func TestBarcodeCheckFlipped(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, h := newTestServer(t)
 	pdf := fixBarcodes(t)

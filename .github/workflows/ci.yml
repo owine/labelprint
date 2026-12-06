@@ -94,27 +94,49 @@ jobs:
       - name: Install poppler (the PDF tests need pdfinfo, pdftoppm, pdfimages, pdftohtml)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
 
+      # Most tests call t.Parallel, so this uses every core the runner has.
       - name: Test
         run: go test -race -count=1 ./...
 
-      # zebrash, gozxing and the libraries under them are fed untrusted
-      # uploads; half a minute of fuzzing each checks a dependency bump or a
-      # change to zpl.go, zpltrack.go or barcode.go hasn't let a panic or a
-      # hang past their recover and timeout. go test -fuzz takes one target a
-      # run, hence two. A crasher lands in testdata/fuzz/.
-      - name: Fuzz the zpl preview and the barcode check
-        run: |
-          go test -run '^$' -fuzz '^FuzzZPLPreview$' -fuzztime 30s .
-          go test -run '^$' -fuzz '^FuzzBarcodeDecode$' -fuzztime 30s .
+      # Built without -race (the file says why): the race detector makes its
+      # decodes about 20x slower and can't find anything in one goroutine.
+      - name: Decode-memory estimate (live heap, without -race)
+        run: go test -count=1 -run '^TestDecodeLiveHeap$' .
+
+  # zebrash, gozxing and the libraries under them are fed untrusted uploads;
+  # half a minute of fuzzing each checks a dependency bump or a change to
+  # zpl.go, zpltrack.go or barcode.go hasn't let a panic or a hang past their
+  # recover and timeout. go test -fuzz takes one target a run, so each gets a
+  # leg, alongside the tests rather than after them. Neither needs poppler. A
+  # crasher lands in testdata/fuzz/.
+  fuzz:
+    name: fuzz (${{ matrix.target }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [FuzzZPLPreview, FuzzBarcodeDecode]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Fuzz ${{ matrix.target }} for 30 s
+        env:
+          TARGET: ${{ matrix.target }}
+        run: go test -run '^$' -fuzz "^${TARGET}\$" -fuzztime 30s .
 
       - name: Upload fuzz crashers
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: fuzz-crashers
-          path: |
-            testdata/fuzz/FuzzZPLPreview/
-            testdata/fuzz/FuzzBarcodeDecode/
+          name: fuzz-crashers-${{ matrix.target }}
+          path: testdata/fuzz/${{ matrix.target }}/
           if-no-files-found: ignore
 
   # The barcode check runs per label inside a 2 s timeout, on hosts as small
@@ -395,11 +417,11 @@ jobs:
 
   push-image:
     name: push image (${{ matrix.platform }})
-    # main only, after lint, tests and both arches' smoke tests passed. Each
-    # arch pushes untagged, by digest; publish-image joins them into one
+    # main only, once lint, tests, fuzzing and both arches' smoke tests have
+    # passed. Each arch pushes untagged, by digest; publish-image joins them into one
     # multi-arch manifest and tags it. Rebuilding from the cache docker-build
     # just wrote (same build args) is cache hits plus an upload.
-    needs: [lint, test, docker-build]
+    needs: [lint, test, fuzz, docker-build]
     if: github.ref == 'refs/heads/main'
     timeout-minutes: 20
     permissions:
@@ -592,7 +614,7 @@ jobs:
   # Stable-named aggregator so a branch ruleset can require one check.
   # Treats skipped as success: PRs skip the push/publish/scan jobs.
   ci-pass:
-    needs: [lint, test, docker-build, push-image, publish-image, code-scanning]
+    needs: [lint, test, fuzz, docker-build, push-image, publish-image, code-scanning]
     if: always()
     runs-on: ubuntu-26.04
     steps:

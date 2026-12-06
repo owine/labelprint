@@ -132,6 +132,7 @@ refusing the import.
 
 ```sh
 go test -race ./...                                  # PDF tests skip without poppler
+go test -run '^TestDecodeLiveHeap$' .               # the one test -race leaves out
 UPDATE_FIXTURES=1 go test -run Fixture               # after changing makeLabelPDF
 go test -run '^$' -fuzz '^FuzzZPLPreview$' -fuzztime 5m .  # crashers land in testdata/fuzz/
 go test -run '^$' -fuzz '^FuzzBarcodeDecode$' -fuzztime 5m .
@@ -144,9 +145,21 @@ Lint like CI: `gofmt -l .`, `go vet ./...`, hadolint on `Dockerfile`, `yamllint 
 (CI's fork; Homebrew's `actionlint` is rhysd 1.7.12, which predates ubuntu-26.04 and rejects its runner labels). It runs
 the `shellcheck` on your PATH, which can be newer than the one in CI's image and report more.
 
+Every test starts with `t.Parallel()` except these, which stay serial:
+
+- Tests that reach `t.Setenv`, including through `shimTool` or `breakDetection`. Go panics if they're parallel.
+- Tests that read process-wide numbers (`runtime.MemStats`, `testing.AllocsPerRun`).
+- Tests that bound wall-clock time, and all of `check_test.go`, which runs on real timers of a few hundred ms.
+
+Outside the `t.Setenv` case, which Go enforces, a serial test's comment says why. `TestDecodeLiveHeap` is also built
+only without `-race` (`!race`): the race detector makes it about 20x slower and finds nothing in one goroutine. The
+test server lifts the check store's 2 s timeout and its unpolled cancel, so that a correct read under load can't fail
+as a timeout.
+
 ## CI/CD
 
-- `ci.yml`: lint and `go test` (with 30 s of fuzzing for each of `FuzzZPLPreview` and `FuzzBarcodeDecode`), and
+- `ci.yml`: lint, `go test` (plus `TestDecodeLiveHeap` without `-race`), `fuzz` (30 s each of `FuzzZPLPreview` and
+  `FuzzBarcodeDecode`, one matrix leg each, alongside the tests), and
   `bench`, which times the barcode check of a worst-case label on `ubuntu-26.04-arm` for the PR. Then
   `docker-build` builds each arch on a native runner (`ubuntu-26.04` and
   `ubuntu-26.04-arm`) and smoke-tests it hardened: refuses to start without `LPRINT_URI`, read-only, no caps,

@@ -14,6 +14,7 @@ func grayFrom(w, h int, v ...uint8) *image.Gray {
 }
 
 func TestRotateIsClockwiseAndNeverMirrors(t *testing.T) {
+	t.Parallel()
 	src := grayFrom(2, 3, 1, 2, 3, 4, 5, 6) // rows: [1 2] [3 4] [5 6]
 	cases := map[int][]uint8{
 		0: {1, 2, 3, 4, 5, 6},
@@ -33,12 +34,14 @@ func TestRotateIsClockwiseAndNeverMirrors(t *testing.T) {
 }
 
 func TestThreshold(t *testing.T) {
+	t.Parallel()
 	if got := threshold(grayFrom(3, 1, 0, 127, 128), 128); !slices.Equal(got.Pix, []uint8{0, 0, 255}) {
 		t.Fatal(got.Pix)
 	}
 }
 
 func TestCentre(t *testing.T) {
+	t.Parallel()
 	got := centre(grayFrom(2, 2, 0, 0, 0, 0), 4, 4)
 	want := []uint8{255, 255, 255, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 255, 255, 255}
 	if !slices.Equal(got.Pix, want) {
@@ -51,6 +54,7 @@ func TestCentre(t *testing.T) {
 }
 
 func TestInkBounds(t *testing.T) {
+	t.Parallel()
 	g := grayFrom(4, 3, 255, 255, 255, 255, 255, 0, 255, 255, 255, 255, 0, 255)
 	r, ok := inkBounds(g, g.Rect, 128)
 	if !ok || r != image.Rect(1, 1, 3, 3) {
@@ -62,6 +66,7 @@ func TestInkBounds(t *testing.T) {
 }
 
 func TestIsBilevel(t *testing.T) {
+	t.Parallel()
 	img := image.NewRGBA(image.Rect(0, 0, 100, 100))
 	for i := range img.Pix {
 		img.Pix[i] = 255

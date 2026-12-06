@@ -51,6 +51,7 @@ func mustPut(t *testing.T, st *shareStore, name string, data []byte) string {
 // ---------------------------------------------------------------- store
 
 func TestShareStoreSingleUse(t *testing.T) {
+	t.Parallel()
 	st, _ := newTestStore(8, 1<<20)
 	tok := mustPut(t, st, "a.zpl", []byte("^XA^XZ"))
 	if len(tok) < 22 || strings.ContainsAny(tok, "/+=?&#%") {
@@ -69,6 +70,7 @@ func TestShareStoreSingleUse(t *testing.T) {
 }
 
 func TestShareStoreTokensAreUnique(t *testing.T) {
+	t.Parallel()
 	st, _ := newTestStore(1000, 1<<20)
 	seen := map[string]bool{}
 	for range 500 {
@@ -81,6 +83,7 @@ func TestShareStoreTokensAreUnique(t *testing.T) {
 }
 
 func TestShareStoreExpiry(t *testing.T) {
+	t.Parallel()
 	st, clock := newTestStore(8, 1<<20)
 	old := mustPut(t, st, "old.zpl", []byte("old"))
 	clock.advance(9 * time.Minute)
@@ -101,6 +104,7 @@ func TestShareStoreExpiry(t *testing.T) {
 }
 
 func TestShareStoreSweepOnPut(t *testing.T) {
+	t.Parallel()
 	st, clock := newTestStore(8, 1<<20)
 	mustPut(t, st, "a.zpl", []byte("aaaa"))
 	clock.advance(11 * time.Minute)
@@ -111,6 +115,7 @@ func TestShareStoreSweepOnPut(t *testing.T) {
 }
 
 func TestShareStoreItemCapEvictsOldest(t *testing.T) {
+	t.Parallel()
 	st, clock := newTestStore(3, 1<<20)
 	var toks []string
 	for i := range 4 {
@@ -131,6 +136,7 @@ func TestShareStoreItemCapEvictsOldest(t *testing.T) {
 }
 
 func TestShareStoreByteCapEvictsOldest(t *testing.T) {
+	t.Parallel()
 	st, clock := newTestStore(8, 10)
 	a := mustPut(t, st, "a.zpl", bytes.Repeat([]byte("a"), 4))
 	clock.advance(time.Second)
@@ -154,6 +160,7 @@ func TestShareStoreByteCapEvictsOldest(t *testing.T) {
 }
 
 func TestShareStoreConcurrent(t *testing.T) {
+	t.Parallel()
 	st, clock := newTestStore(8, 1<<20)
 	var wg sync.WaitGroup
 	for g := range 16 {
@@ -222,6 +229,7 @@ func tokenFrom(t *testing.T, loc string) string {
 }
 
 func TestShareRedirectsToPreview(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	zpl := []byte("^XA^FDhello^FS^XZ")
 	// what Android Chrome sends: a same-origin POST navigation
@@ -260,6 +268,7 @@ func TestShareRedirectsToPreview(t *testing.T) {
 }
 
 func TestShareFilenameRoundTripsUnicode(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	rec := sharePost(t, h, "étiquette retour.pdf", []byte("%PDF-1.4\n"), nil)
 	got := shareGet(h, tokenFrom(t, rec.Header().Get("Location")))
@@ -273,6 +282,7 @@ func TestShareFilenameRoundTripsUnicode(t *testing.T) {
 }
 
 func TestShareJSON(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	png := []byte("\x89PNG\r\n\x1a\nrest")
 	// what an iOS Shortcut sends: no Sec-Fetch-Site, no Origin
@@ -293,6 +303,7 @@ func TestShareJSON(t *testing.T) {
 }
 
 func TestShareRejects(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		file     string
@@ -338,6 +349,7 @@ func TestShareRejects(t *testing.T) {
 }
 
 func TestShareNotMultipart(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	req := httptest.NewRequest(http.MethodPost, "/share", strings.NewReader("file=x"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -350,6 +362,7 @@ func TestShareNotMultipart(t *testing.T) {
 }
 
 func TestShareCrossSiteRejected(t *testing.T) {
+	t.Parallel()
 	_, s := newTestServerS(t)
 	h := s.routes()
 	for _, hdr := range []map[string]string{
@@ -373,6 +386,7 @@ func TestShareCrossSiteRejected(t *testing.T) {
 }
 
 func TestShareGetUnknown(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	for _, tok := range []string{"nope", "AAAAAAAAAAAAAAAAAAAAAAAAAA", strings.Repeat("x", 300)} {
 		rec := shareGet(h, tok)
@@ -391,6 +405,7 @@ func TestShareGetUnknown(t *testing.T) {
 }
 
 func TestManifestAndWorker(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/manifest.webmanifest", nil))
@@ -458,6 +473,7 @@ func TestManifestAndWorker(t *testing.T) {
 // Held shares stay within a fixed memory budget whatever MAX_UPLOAD_MB is, but
 // always fit at least one upload.
 func TestShareStoreByteCap(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ upload, want int64 }{
 		{20 << 20, 80 << 20},   // the default: four full-size shares
 		{5 << 20, 80 << 20},    // small uploads: the item cap binds first
@@ -472,6 +488,7 @@ func TestShareStoreByteCap(t *testing.T) {
 // The iOS Shortcut downloads as a file, so iPhone Safari offers to add it, and
 // it's the signed build: an unsigned plist won't import on iOS.
 func TestShortcutDownload(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/labelprint.shortcut", nil))

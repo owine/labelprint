@@ -10,6 +10,7 @@ import (
 const fakeUPSDigits = "1ZA1B2C34567890123"
 
 func TestZPLCode128Data(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ in, want string }{
 		{">:1ZA1B2C3>54567890123", fakeUPSDigits},
 		{">;>8420" + fakeZIP5 + ">8" + fakeIMpb22, "420" + fakeZIP5 + gs + fakeIMpb22},
@@ -27,6 +28,7 @@ func TestZPLCode128Data(t *testing.T) {
 }
 
 func TestZPLTracking(t *testing.T) {
+	t.Parallel()
 	ups := "^XA^FO50,50^BY3^BCN,200,Y,N,N^FD>:1ZA1B2C3>54567890123^FS^XZ"
 	usps := "^XA^FO50,50^BCN,100,N,N,N^FD>;>8420" + fakeZIP5 + "^FS" + // routing alone: not tracking
 		"^FO50,300^BCN,200,Y,N,N^FD>;>8420" + fakeZIP5 + ">8" + fakeIMpb22 + "^FS" +

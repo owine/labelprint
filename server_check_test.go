@@ -57,6 +57,7 @@ func getCheck(t *testing.T, h http.Handler, ctx context.Context, token string) (
 }
 
 func TestPreviewBarcodeCheck(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, h := newTestServer(t)
 	rec, out := post(t, h, "/api/preview", "labels.pdf", fixBarcodes(t), map[string]string{"media": "na_index-4x6_4x6in"})
@@ -95,6 +96,7 @@ func TestPreviewBarcodeCheck(t *testing.T) {
 
 // An error path holds nothing: no token in the reply, nothing in the store.
 func TestPreviewErrorHasNoCheck(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, s := newTestServerS(t)
 	h := s.routes()
@@ -107,6 +109,7 @@ func TestPreviewErrorHasNoCheck(t *testing.T) {
 // A preview whose label PNGs are over the budget on their own gets no token,
 // and the page shows no check.
 func TestPreviewOverCheckBudget(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, s := newTestServerS(t)
 	s.checks.maxBytes = 100
@@ -117,13 +120,15 @@ func TestPreviewOverCheckBudget(t *testing.T) {
 }
 
 func TestCheckEndpointUnknownToken(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	if code, _ := getCheck(t, h, t.Context(), "NOPE"); code != http.StatusNotFound {
 		t.Errorf("status %d, want 404", code)
 	}
 }
 
-// A client that goes away ends its long poll at once, not after 8 s.
+// A client that goes away ends its long poll at once, not after 8 s. Not
+// parallel: it times the handler against 1 s.
 func TestCheckEndpointClientGone(t *testing.T) {
 	_, s := newTestServerS(t)
 	dec, _, _ := blockingDecode(t)
@@ -140,6 +145,7 @@ func TestCheckEndpointClientGone(t *testing.T) {
 
 // ZPL gets its tracking from the source, and no check token.
 func TestPreviewZPLTracking(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	zpl := "^XA^FO50,50^BY3^BCN,200,Y,N,N^FD>:1ZA1B2C3>54567890123^FS^XZ"
 	rec, out := post(t, h, "/api/preview", "label.zpl", []byte(zpl), nil)

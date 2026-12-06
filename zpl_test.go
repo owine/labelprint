@@ -17,6 +17,7 @@ import (
 var size4x6 = labelSize{WidthMm: 101.6, HeightMm: 152.4}
 
 func TestZPLSizeFor(t *testing.T) {
+	t.Parallel()
 	z := newZPLRenderer(203)
 	cases := []struct {
 		zpl  string
@@ -47,6 +48,7 @@ func TestZPLSizeFor(t *testing.T) {
 }
 
 func TestMediaSize(t *testing.T) {
+	t.Parallel()
 	got, ok := mediaSize("na_index-4x6_4x6in")
 	if !ok || math.Abs(got.WidthMm-101.6) > 1e-9 || math.Abs(got.HeightMm-152.4) > 1e-9 {
 		t.Fatalf("got %+v %v", got, ok)
@@ -82,6 +84,7 @@ func darkPixels(img image.Image) int {
 }
 
 func TestZPLRenderFixture(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile("testdata/sample.zpl")
 	if err != nil {
 		t.Fatal(err)
@@ -105,6 +108,7 @@ func TestZPLRenderFixture(t *testing.T) {
 }
 
 func TestZPLRenderLimitsLabels(t *testing.T) {
+	t.Parallel()
 	two := []byte("^XA^FO10,10^GB50,50,50^FS^XZ^XA^FO10,10^GB50,50,50^FS^XZ")
 	p, err := newZPLRenderer(203).render(context.Background(), two, size4x6, 1)
 	if err != nil {
@@ -139,6 +143,7 @@ func inkSpan(img image.Image, y int) int {
 // behind a junk symbol, so previews showed a different value from the print.
 // The same characters must come out narrower with the switch than without it.
 func TestZPLCode128SubsetCSwitch(t *testing.T) {
+	t.Parallel()
 	width := func(fd string) int {
 		zpl := []byte("^XA^FO20,20^BY2^BCN,100,N,N,N^FD" + fd + "^FS^XZ")
 		p, err := newZPLRenderer(203).render(context.Background(), zpl, size4x6, 1)
@@ -158,6 +163,7 @@ func TestZPLCode128SubsetCSwitch(t *testing.T) {
 // Malformed input must come back as a result or an error, never a panic or
 // a hang: zebrash has no recover of its own.
 func TestZPLRenderSurvivesGarbage(t *testing.T) {
+	t.Parallel()
 	inputs := []string{
 		"^XA^GFA,10,10,1,ZZZZ^XZ",
 		"^XA^GFA,99999,99999,1,^XZ",
@@ -185,6 +191,7 @@ func TestZPLRenderSurvivesGarbage(t *testing.T) {
 }
 
 func TestPreviewZPL(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	data, _ := os.ReadFile("testdata/sample.zpl")
 	rec, out := post(t, h, "/api/preview", "sample.zpl", data, map[string]string{"media": "oe_2x1-label_2x1in"})
@@ -226,6 +233,7 @@ func TestPreviewZPL(t *testing.T) {
 }
 
 func TestZPLFitWarning(t *testing.T) {
+	t.Parallel()
 	z := newZPLRenderer(203)
 	size2x1 := labelSize{WidthMm: 50.8, HeightMm: 25.4}
 	cases := []struct {
@@ -267,6 +275,7 @@ func TestZPLFitWarning(t *testing.T) {
 }
 
 func TestPreviewZPLFitWarning(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	big := []byte("^XA^PW812^LL1624^FO10,10^GB50,50,50^FS^XZ")
 	rec, out := post(t, h, "/api/preview", "big.zpl", big, map[string]string{"media": "na_index-4x6_4x6in"})

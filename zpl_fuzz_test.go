@@ -106,6 +106,7 @@ func FuzzZPLPreview(f *testing.F) {
 // into an error. If an update fixes a panic, an error is still the right
 // answer: neither label can be drawn.
 func TestZPLRenderContainsDependencyPanics(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		// golang/freetype: a font stored with ~DU that parses but has no
 		// glyph data, recalled with ^A@, indexes out of range on the first glyph

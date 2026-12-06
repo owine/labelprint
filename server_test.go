@@ -155,6 +155,11 @@ func newTestServerS(t *testing.T, mutate ...func(*config)) (*fakeLPrint, *server
 	log := slog.New(slog.DiscardHandler)
 	s := &server{cfg: cfg, ipp: ipp, pdf: newPDFRenderer(cfg.DPI, log), zpl: newZPLRenderer(cfg.DPI),
 		shares: newShareStore(cfg.MaxUpload), checks: newCheckStore(log), log: log, baseCtx: t.Context()}
+	// Tests run in parallel under -race, so a real decode can take several
+	// times its production time, and a poll can come late. The 2 s timeout
+	// and the unpolled cancel would then fail a correct read. Their behaviour
+	// is check_test.go's job (fake decoders); speed is the bench job's.
+	s.checks.timeout, s.checks.unpolled = time.Minute, time.Minute
 	return fake, s
 }
 
@@ -203,6 +208,7 @@ func requirePoppler(t *testing.T) {
 // ---------------------------------------------------------------- print
 
 func TestPrintZPLRepeatsForCopies(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	zpl := []byte("^XA^FO50,50^ADN,36,20^FDhello^FS^XZ")
 	rec, out := post(t, h, "/api/print", "ship.zpl", zpl, map[string]string{"copies": "3", "media": "oe_2x1-label_2x1in"})
@@ -238,6 +244,7 @@ func TestPrintZPLRepeatsForCopies(t *testing.T) {
 // An image is never sent as it came: it goes through the label pipeline and
 // LPrint gets a canvas-sized black/white PNG label.
 func TestPrintPNG(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	img := label200ppi(t)
@@ -271,6 +278,7 @@ func TestPrintPNG(t *testing.T) {
 }
 
 func TestPrintPDFOneJobPerPage(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	rec, out := post(t, h, "/api/print", "carrier.pdf", makeLabelPDF(3), map[string]string{"pages": "1,3"})
@@ -312,6 +320,7 @@ func TestPrintPDFOneJobPerPage(t *testing.T) {
 }
 
 func TestPrintPDFRespectsPageLimit(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t, func(c *config) { c.MaxPages = 2 })
 	rec, out := post(t, h, "/api/print", "big.pdf", makeLabelPDF(3), nil)
@@ -324,6 +333,7 @@ func TestPrintPDFRespectsPageLimit(t *testing.T) {
 }
 
 func TestPrintRejects(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		file     string
@@ -365,6 +375,7 @@ func TestPrintRejects(t *testing.T) {
 }
 
 func TestPrintShowsLPrintError(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	fake.printStatus, fake.printMessage = 0x040A, "Unsupported format 'image/png'."
@@ -378,6 +389,7 @@ func TestPrintShowsLPrintError(t *testing.T) {
 }
 
 func TestPrintWarnsAboutPrinterState(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	fake.reasons = []string{"media-empty-error", "offline-report"}
 	rec, out := post(t, h, "/api/print", "a.zpl", []byte("^XA^XZ"), nil)
@@ -391,6 +403,7 @@ func TestPrintWarnsAboutPrinterState(t *testing.T) {
 }
 
 func TestPrintWhenLPrintDown(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t, func(c *config) { c.LPrintURI = "ipp://127.0.0.1:1/ipp/print/x" })
 	rec, out := post(t, h, "/api/print", "a.zpl", []byte("^XA^XZ"), nil)
 	if rec.Code != http.StatusBadGateway || !strings.Contains(out["error"].(string), "can't reach lprint at 127.0.0.1:1") {
@@ -399,6 +412,7 @@ func TestPrintWhenLPrintDown(t *testing.T) {
 }
 
 func TestCrossSitePostRejected(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	body, ct := multipartBody(t, "a.zpl", []byte("^XA^XZ"), nil)
 	req := httptest.NewRequest(http.MethodPost, "/api/print", body)
@@ -417,6 +431,7 @@ func TestCrossSitePostRejected(t *testing.T) {
 // ---------------------------------------------------------------- preview, printer, jobs, static
 
 func TestPreviewPDF(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	rec, out := post(t, h, "/api/preview", "x.pdf", makeLabelPDF(2), nil)
@@ -452,6 +467,7 @@ func TestPreviewPDF(t *testing.T) {
 // labelOpts hands the flips parseCrops read on to plan, and has none when
 // the crops flip nothing.
 func TestLabelOptsCarriesFlips(t *testing.T) {
+	t.Parallel()
 	_, s := newTestServerS(t)
 	doc := openTest(t, makeLabelPDF(2))
 	o, err := s.labelOpts(map[string]string{"crops": `{"2": [[0, 0, 1, 1, 1]]}`}, doc, []int{1, 2}, "")
@@ -468,6 +484,7 @@ func TestLabelOptsCarriesFlips(t *testing.T) {
 }
 
 func TestPreviewNativeAndCrops(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, h := newTestServer(t)
 	rec, out := post(t, h, "/api/preview", "ups.pdf", fixUPS2up(true, 200), nil) // no media: default applies
@@ -510,6 +527,7 @@ func TestPreviewNativeAndCrops(t *testing.T) {
 }
 
 func TestPreviewLabelScale(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, h := newTestServer(t)
 	scales := func(pdf []byte) []float64 {
@@ -539,6 +557,7 @@ func TestPreviewLabelScale(t *testing.T) {
 // "include" on a doc tab shows the scale before it's chosen: the figure the
 // preview gives once the page sends the joined box as its crops.
 func TestPreviewTabScale(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, h := newTestServer(t)
 	pdf := fixReturn(1340, 206, 196)
@@ -585,6 +604,7 @@ func TestPreviewTabScale(t *testing.T) {
 }
 
 func TestPreviewAndPrintSkipPagesWithNoLabel(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	rec, out := post(t, h, "/api/preview", "x.pdf", fixLabelThenText(), nil)
@@ -616,6 +636,7 @@ func TestPreviewAndPrintSkipPagesWithNoLabel(t *testing.T) {
 }
 
 func TestPrintSkipsPagesWithNoLabelWhenOnePageIsEdited(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	rec, _ := post(t, h, "/api/print", "x.pdf", fixLabelThenText(), map[string]string{"crops": `{"1": [[0.2,0.2,0.5,0.5]]}`})
@@ -628,6 +649,7 @@ func TestPrintSkipsPagesWithNoLabelWhenOnePageIsEdited(t *testing.T) {
 }
 
 func TestPrintPDFNamesEachLabel(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	fake, h := newTestServer(t)
 	rec, _ := post(t, h, "/api/print", "two.pdf", fix2up(), map[string]string{"copies": "3"})
@@ -649,6 +671,7 @@ func TestPrintPDFNamesEachLabel(t *testing.T) {
 }
 
 func TestPreviewRejectsBrokenPDF(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, h := newTestServer(t)
 	rec, out := post(t, h, "/api/preview", "x.pdf", []byte("%PDF-1.4\ngarbage"), nil)
@@ -658,6 +681,7 @@ func TestPreviewRejectsBrokenPDF(t *testing.T) {
 }
 
 func TestPrinterEndpoint(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/printer", nil))
@@ -674,6 +698,7 @@ func TestPrinterEndpoint(t *testing.T) {
 }
 
 func TestPrinterEndpointWhenDown(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t, func(c *config) { c.LPrintURI = "ipp://127.0.0.1:1/ipp/print/x" })
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/printer", nil))
@@ -685,6 +710,7 @@ func TestPrinterEndpointWhenDown(t *testing.T) {
 }
 
 func TestJobsEndpoint(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/jobs", nil))
@@ -702,6 +728,7 @@ func TestJobsEndpoint(t *testing.T) {
 }
 
 func TestStaticAndHeaders(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	for _, path := range []string{"/", "/app.js", "/app.css", "/tokens.css", "/fonts/geist-latin.woff2", "/healthz"} {
 		rec := httptest.NewRecorder()
@@ -732,6 +759,7 @@ func cancelJob(t *testing.T, h http.Handler, id, site string) (*httptest.Respons
 }
 
 func TestCancelJob(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	rec, out := cancelJob(t, h, "3", "same-origin")
 	if rec.Code != 200 {
@@ -771,6 +799,7 @@ func TestCancelJob(t *testing.T) {
 }
 
 func TestCancelJobRejectsBadIDs(t *testing.T) {
+	t.Parallel()
 	for _, id := range []string{"0", "-1", "+3", "03", "3.0", "3e2", "abc", "%20", "0x3", "2147483648", "99999999999999999999"} {
 		t.Run(id, func(t *testing.T) {
 			fake, h := newTestServer(t)
@@ -789,6 +818,7 @@ func TestCancelJobRejectsBadIDs(t *testing.T) {
 }
 
 func TestCancelJobOnlyPOST(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/jobs/3/cancel", nil))
@@ -802,6 +832,7 @@ func TestCancelJobOnlyPOST(t *testing.T) {
 }
 
 func TestCancelJobShowsLPrintError(t *testing.T) {
+	t.Parallel()
 	cases := map[string][]string{
 		"1":  {"client-error-not-possible", "Job #1 is already completed - can't cancel."},
 		"2":  {"client-error-not-possible", "Job #2 is already aborted - can't cancel."},
@@ -825,6 +856,7 @@ func TestCancelJobShowsLPrintError(t *testing.T) {
 }
 
 func TestCancelJobWhenLPrintDown(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t, func(c *config) { c.LPrintURI = "ipp://127.0.0.1:1/ipp/print/x" })
 	rec, out := cancelJob(t, h, "3", "same-origin")
 	if msg, _ := out["error"].(string); rec.Code != http.StatusBadGateway || !strings.Contains(msg, "can't reach lprint at 127.0.0.1:1") {
@@ -833,6 +865,7 @@ func TestCancelJobWhenLPrintDown(t *testing.T) {
 }
 
 func TestCancelJobCrossSiteRejected(t *testing.T) {
+	t.Parallel()
 	fake, h := newTestServer(t)
 	rec, _ := cancelJob(t, h, "3", "cross-site")
 	if rec.Code != http.StatusForbidden {
@@ -844,6 +877,7 @@ func TestCancelJobCrossSiteRejected(t *testing.T) {
 }
 
 func TestErrorsNameTheirField(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	_, h := newTestServer(t, func(c *config) { c.MaxPages = 2 })
 	cases := []struct {
@@ -866,6 +900,7 @@ func TestErrorsNameTheirField(t *testing.T) {
 }
 
 func TestCropsFieldMayExceed256Bytes(t *testing.T) {
+	t.Parallel()
 	_, h := newTestServer(t)
 	// ZPL ignores crops; this only proves the field isn't cut or refused.
 	rec, _ := post(t, h, "/api/preview", "a.zpl", []byte("^XA^XZ"), map[string]string{"crops": strings.Repeat(" ", 1000) + "{}"})

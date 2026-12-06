@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestMediaOptions(t *testing.T) {
+	t.Parallel()
 	// A slice of what this LPrint really reports for the GX420t.
 	supported := []string{
 		"oe_4x6.5-label_4x6.5in", "na_index-4x6_4x6in", "oe_2x1-label_2x1in",
@@ -31,6 +32,7 @@ func TestMediaOptions(t *testing.T) {
 }
 
 func TestMediaKeywordGuard(t *testing.T) {
+	t.Parallel()
 	for _, ok := range []string{"na_index-4x6_4x6in", "oe_2.25x1.25-label_2.25x1.25in"} {
 		if !validMediaKeyword.MatchString(ok) {
 			t.Errorf("%q rejected", ok)
