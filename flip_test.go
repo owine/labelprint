@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
 // grayPNG decodes a label PNG to gray.
@@ -199,26 +198,6 @@ func TestImageFlip(t *testing.T) {
 		t.Fatalf("methods %v and %v, want one native label each", um, dm)
 	}
 	assertTurned180(t, up[0], down[0])
-}
-
-// checkResults polls a preview's barcode check until it's done.
-func checkResults(t *testing.T, h http.Handler, out map[string]any) []checkLabel {
-	t.Helper()
-	tok, _ := out["check"].(string)
-	if tok == "" {
-		t.Fatal("no check token")
-	}
-	var r checkReply
-	for deadline := time.Now().Add(30 * time.Second); !r.Done && time.Now().Before(deadline); {
-		var code int
-		if code, r = getCheck(t, h, t.Context(), tok); code != 200 {
-			t.Fatalf("poll status %d", code)
-		}
-	}
-	if !r.Done {
-		t.Fatal("the check didn't finish")
-	}
-	return r.Labels
 }
 
 // A flipped label's barcode check gives what the unflipped one does: 1D

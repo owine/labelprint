@@ -98,17 +98,14 @@ jobs:
       - name: Test
         run: go test -race -count=1 ./...
 
-      # Built without -race (the file says why): the race detector makes its
-      # decodes about 20x slower and can't find anything in one goroutine.
-      - name: Decode-memory estimate (live heap, without -race)
-        run: go test -count=1 -run '^TestDecodeLiveHeap$' .
-
   # zebrash, gozxing and the libraries under them are fed untrusted uploads;
   # half a minute of fuzzing each checks a dependency bump or a change to
   # zpl.go, zpltrack.go or barcode.go hasn't let a panic or a hang past their
   # recover and timeout. go test -fuzz takes one target a run, so each gets a
   # leg, alongside the tests rather than after them. Neither needs poppler. A
-  # crasher lands in testdata/fuzz/.
+  # crasher lands in testdata/fuzz/. The barcode leg also runs
+  # TestDecodeLiveHeap, the image decode-memory limit, which needs a build
+  # without -race; there it's off the critical path.
   fuzz:
     name: fuzz (${{ matrix.target }})
     runs-on: ubuntu-26.04
@@ -125,6 +122,12 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
           go-version-file: go.mod
+
+      # Built without -race (the file says why): the race detector makes its
+      # decodes about 20x slower and can't find anything in one goroutine.
+      - name: Decode-memory estimate (live heap, without -race)
+        if: matrix.target == 'FuzzBarcodeDecode'
+        run: go test -count=1 -run '^TestDecodeLiveHeap$' .
 
       - name: Fuzz ${{ matrix.target }} for 30 s
         env:

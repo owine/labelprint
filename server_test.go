@@ -131,6 +131,10 @@ func newTestServer(t *testing.T, mutate ...func(*config)) (*fakeLPrint, http.Han
 	return fake, s.routes()
 }
 
+// testCheckTimeout is the test server's barcode-check timeout. It applies to
+// each label, so checkResults waits for (labels + 1) of it.
+const testCheckTimeout = 20 * time.Second
+
 func newTestServerS(t *testing.T, mutate ...func(*config)) (*fakeLPrint, *server) {
 	t.Helper()
 	fake := &fakeLPrint{t: t}
@@ -159,7 +163,7 @@ func newTestServerS(t *testing.T, mutate ...func(*config)) (*fakeLPrint, *server
 	// times its production time, and a poll can come late. The 2 s timeout
 	// and the unpolled cancel would then fail a correct read. Their behaviour
 	// is check_test.go's job (fake decoders); speed is the bench job's.
-	s.checks.timeout, s.checks.unpolled = time.Minute, time.Minute
+	s.checks.timeout, s.checks.unpolled = testCheckTimeout, time.Minute
 	return fake, s
 }
 

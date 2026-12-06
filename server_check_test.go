@@ -56,6 +56,29 @@ func getCheck(t *testing.T, h http.Handler, ctx context.Context, token string) (
 	return rec.Code, r
 }
 
+// checkResults polls a preview's barcode check until it's done. Each label
+// gets up to testCheckTimeout, so waiting for one more than the labels means
+// a slow check ends as timeouts rather than outlasting the poll.
+func checkResults(t *testing.T, h http.Handler, out map[string]any) []checkLabel {
+	t.Helper()
+	tok, _ := out["check"].(string)
+	if tok == "" {
+		t.Fatal("no check token")
+	}
+	labels, _ := out["labels"].(float64)
+	var r checkReply
+	for deadline := time.Now().Add(time.Duration(labels+1) * testCheckTimeout); !r.Done && time.Now().Before(deadline); {
+		var code int
+		if code, r = getCheck(t, h, t.Context(), tok); code != 200 {
+			t.Fatalf("poll status %d", code)
+		}
+	}
+	if !r.Done {
+		t.Fatal("the check didn't finish")
+	}
+	return r.Labels
+}
+
 func TestPreviewBarcodeCheck(t *testing.T) {
 	t.Parallel()
 	requirePoppler(t)
@@ -67,27 +90,17 @@ func TestPreviewBarcodeCheck(t *testing.T) {
 	if out["labels"] != 3.0 {
 		t.Fatalf("labels = %v, want 3", out["labels"])
 	}
-	tok, _ := out["check"].(string)
-	if tok == "" {
-		t.Fatalf("no check token: %s", rec.Body)
-	}
-	var r checkReply
-	for deadline := time.Now().Add(30 * time.Second); !r.Done && time.Now().Before(deadline); {
-		var code int
-		if code, r = getCheck(t, h, t.Context(), tok); code != 200 {
-			t.Fatalf("poll status %d", code)
-		}
-	}
+	got := checkResults(t, h, out)
 	want := []checkLabel{
 		{Page: 1, Index: 0, labelCheck: labelCheck{Status: checkOK, Carrier: "UPS", Tracking: fakeUPS}},
 		{Page: 1, Index: 1, labelCheck: labelCheck{Status: checkOK, Carrier: "USPS", Tracking: fakeIMpb22}},
 		{Page: 2, Index: 0, labelCheck: labelCheck{Status: checkReads}},
 	}
-	if !r.Done || len(r.Labels) != len(want) {
-		t.Fatalf("reply %+v", r)
+	if len(got) != len(want) {
+		t.Fatalf("labels %+v", got)
 	}
 	for i, w := range want {
-		g := r.Labels[i]
+		g := got[i]
 		if g.Page != w.Page || g.Index != w.Index || g.Status != w.Status || g.Carrier != w.Carrier || g.Tracking != w.Tracking {
 			t.Errorf("label %d: %+v, want %+v", i, g, w)
 		}

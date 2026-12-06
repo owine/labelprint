@@ -153,13 +153,14 @@ Every test starts with `t.Parallel()` except these, which stay serial:
 
 Outside the `t.Setenv` case, which Go enforces, a serial test's comment says why. `TestDecodeLiveHeap` is also built
 only without `-race` (`!race`): the race detector makes it about 20x slower and finds nothing in one goroutine. The
-test server lifts the check store's 2 s timeout and its unpolled cancel, so that a correct read under load can't fail
-as a timeout.
+test server raises the check store's timeout from 2 s to `testCheckTimeout` (20 s a label) and its unpolled cancel to
+1 min, so that a correct read under load can't fail as a timeout. `checkResults` polls for one label's timeout more
+than the labels' total, so a slow check ends as timeouts rather than outlasting the poll.
 
 ## CI/CD
 
-- `ci.yml`: lint, `go test` (plus `TestDecodeLiveHeap` without `-race`), `fuzz` (30 s each of `FuzzZPLPreview` and
-  `FuzzBarcodeDecode`, one matrix leg each, alongside the tests), and
+- `ci.yml`: lint, `go test`, `fuzz` (30 s each of `FuzzZPLPreview` and `FuzzBarcodeDecode`, one matrix leg each,
+  alongside the tests; the barcode leg also runs `TestDecodeLiveHeap` without `-race`), and
   `bench`, which times the barcode check of a worst-case label on `ubuntu-26.04-arm` for the PR. Then
   `docker-build` builds each arch on a native runner (`ubuntu-26.04` and
   `ubuntu-26.04-arm`) and smoke-tests it hardened: refuses to start without `LPRINT_URI`, read-only, no caps,

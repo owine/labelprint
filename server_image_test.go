@@ -372,6 +372,9 @@ func TestImageDecodeWaitsForASlot(t *testing.T) {
 	for _, r := range releases {
 		r()
 	}
+	// The short deadline was only for the requests above. This one must fail
+	// for the bad PNG, not for a busy machine (the tests run in parallel).
+	s.pdf.deadline = pdfRequestTimeout
 	if rec, _ := post(t, h, "/api/preview", "x.png", bad, nil); rec.Code != 415 {
 		t.Errorf("with a slot free: %d %s", rec.Code, rec.Body)
 	}
