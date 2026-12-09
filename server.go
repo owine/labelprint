@@ -786,11 +786,12 @@ func parseCopies(s string, maxCopies int) (int, error) {
 	if s == "" {
 		return 1, nil
 	}
-	n, err := strconv.Atoi(s)
-	if err != nil || n < 1 || n > maxCopies {
+	// Parsed as 32 bits: copies goes to LPrint as an IPP integer (int32).
+	n, err := strconv.ParseInt(s, 10, 32)
+	if err != nil || n < 1 || n > int64(maxCopies) {
 		return 0, badRequest("copies must be a whole number from 1 to %d", maxCopies)
 	}
-	return n, nil
+	return int(n), nil
 }
 
 // requestUser labels jobs in LPrint's list with the user your auth proxy

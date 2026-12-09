@@ -2093,12 +2093,15 @@ $('theme').addEventListener('click', () => {
 // A file shared from a phone arrives as /?share=<token> (see share.go): fetch
 // it once and treat it like a chosen file, so it lands on the preview. The
 // query goes at once, so a reload can't ask for a token that's already used.
-const shareErrors = {
-  'too-big': () => `that file is over the ${app.maxMB} MB limit`,
-  unsupported: () => "labelprint can't print that file — share a zpl, pdf, png, jpeg or gif",
-  epl2: () => "EPL2 isn't supported — choose zpl or pdf in your shipping tool",
-  unreadable: () => "couldn't read the shared file — try sharing it again",
-};
+// A Map, not an object: share-error comes from the URL, and an object would
+// answer `constructor` or `__proto__` with what it inherits.
+const shareErrors = new Map([
+  ['too-big', () => `that file is over the ${app.maxMB} MB limit`],
+  ['unsupported', () => "labelprint can't print that file — share a zpl, pdf, png, jpeg or gif"],
+  ['epl2', () => "EPL2 isn't supported — choose zpl or pdf in your shipping tool"],
+  ['unreadable', () => "couldn't read the shared file — try sharing it again"],
+]);
+const shareUnreadable = shareErrors.get('unreadable');
 
 async function fetchShared() {
   const q = new URLSearchParams(location.search);
@@ -2106,7 +2109,7 @@ async function fetchShared() {
   const failed = q.get('share-error');
   if (token === null && failed === null) return null;
   history.replaceState(null, '', location.pathname + location.hash);
-  if (failed !== null) return { error: (shareErrors[failed] || shareErrors.unreadable)() };
+  if (failed !== null) return { error: (shareErrors.get(failed) || shareUnreadable)() };
   let res;
   try {
     res = await fetch('/api/share/' + encodeURIComponent(token), { cache: 'no-store' });
@@ -2114,7 +2117,7 @@ async function fetchShared() {
     return { error: "can't reach labelprint to collect the shared file — share it again" };
   }
   if (!res.ok) {
-    return { error: res.status === 404 ? 'that shared file has expired — share it again' : shareErrors.unreadable() };
+    return { error: res.status === 404 ? 'that shared file has expired — share it again' : shareUnreadable() };
   }
   const blob = await res.blob();
   return { file: new File([blob], dispositionName(res.headers.get('Content-Disposition')), { type: blob.type }) };
@@ -2136,7 +2139,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 
 (async () => {
   // in parallel with the printer check
-  const shared = fetchShared().catch(() => ({ error: shareErrors.unreadable() }));
+  const shared = fetchShared().catch(() => ({ error: shareUnreadable() }));
   const p = await loadPrinter();
   if (p) {
     app.maxMB = p.maxUploadMB;

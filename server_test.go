@@ -351,6 +351,7 @@ func TestPrintRejects(t *testing.T) {
 		{"too big", "big.zpl", bytes.Repeat([]byte("^XA^XZ"), 400), nil, 1024, 413},
 		{"copies 0", "a.zpl", []byte("^XA^XZ"), map[string]string{"copies": "0"}, 0, 400},
 		{"copies junk", "a.zpl", []byte("^XA^XZ"), map[string]string{"copies": "2x"}, 0, 400},
+		{"copies over 32 bits", "a.zpl", []byte("^XA^XZ"), map[string]string{"copies": "4294967297"}, 0, 400},
 		{"bad media", "a.png", []byte("\x89PNG\r\n\x1a\n"), map[string]string{"media": "Letter; rm -rf"}, 0, 400},
 		{"empty", "a.zpl", nil, nil, 0, 400},
 	}
