@@ -2109,7 +2109,10 @@ async function fetchShared() {
   const failed = q.get('share-error');
   if (token === null && failed === null) return null;
   history.replaceState(null, '', location.pathname + location.hash);
-  if (failed !== null) return { error: (shareErrors.get(failed) || shareUnreadable)() };
+  if (failed !== null) {
+    const message = shareErrors.get(failed);
+    return { error: (typeof message === 'function' ? message : shareUnreadable)() };
+  }
   let res;
   try {
     res = await fetch('/api/share/' + encodeURIComponent(token), { cache: 'no-store' });
