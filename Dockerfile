@@ -3,7 +3,7 @@
 # CI builds each arch on a native runner. The build stage still runs on
 # $BUILDPLATFORM and cross-compiles, so a local `buildx --platform
 # linux/amd64,linux/arm64` only emulates the runtime stage's `apk add`.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS build
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src
