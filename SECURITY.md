@@ -25,8 +25,10 @@ The uploads it handles are shipping labels, which carry names and addresses. Its
   in LPrint. Only set it if your proxy always overwrites that header, or a client can choose the name that's shown.
   It's a label, never an access decision.
 
-Every image is built in CI, smoke-tested, and blocked from publishing if Trivy finds a fixable HIGH or CRITICAL
-vulnerability. Renovate keeps the base image, apk packages, Go modules and Actions pinned and current.
+Every image is built in CI and smoke-tested. Trivy scans every build and reports fixable HIGH and CRITICAL
+vulnerabilities in the job summary, and scans each published image into the repository's Security tab. The scans are
+advisory, so a fix the Alpine base hasn't shipped yet doesn't block unrelated changes. Renovate keeps the base image,
+apk packages, Go modules and Actions pinned and current.
 
 ## Supported versions
 

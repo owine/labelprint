@@ -383,16 +383,44 @@ jobs:
         if: always()
         run: docker logs lp || true
 
-      # The gate: nothing with a fixable HIGH/CRITICAL is ever pushed.
-      # code-scanning (below) uploads the full report for main.
-      - name: Trivy gate on HIGH/CRITICAL
+      # Advisory, never a gate: a fixable HIGH/CRITICAL in the Alpine base that
+      # no rebuilt base image ships yet would otherwise fail every PR, image
+      # change or not. Findings go to the job summary; code-scanning (below)
+      # puts the full report for main in the Security tab, and apk-pin-issue
+      # tracks the pins. TRIVY_TABLE_MODE=detailed drops the "Report Summary"
+      # table, so the file is empty when nothing is found.
+      - name: Trivy image scan (advisory)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        env:
+          TRIVY_TABLE_MODE: detailed
         with:
           image-ref: labelprint:ci
           format: table
+          output: trivy-image.txt
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: '1'
+          exit-code: '0'
+
+      - name: Trivy findings to the job summary
+        if: always()
+        env:
+          REPORT: trivy-image.txt
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          {
+            echo "### Trivy image scan (advisory, HIGH/CRITICAL, fixable): $PLATFORM"
+            echo
+            if [ ! -f "$REPORT" ]; then
+              echo "The scan didn't finish; see the step log."
+            elif [ ! -s "$REPORT" ]; then
+              echo "No findings."
+            else
+              echo '```text'
+              cat "$REPORT"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -s "$REPORT" ]; then cat "$REPORT"; fi
 
   # The pin check's warnings land in Renovate base-bump PRs that automerge, where
   # nobody reads them. On main, this keeps one apk-pin-satisfied issue open
@@ -588,8 +616,8 @@ jobs:
   code-scanning:
     name: code scanning
     # Full Trivy report (every severity) into the Security tab for what main
-    # published. Report only: the gate in docker-build already blocked
-    # anything fixable at HIGH/CRITICAL before it was pushed.
+    # published. Report only, like docker-build's advisory scan, which puts
+    # fixable HIGH/CRITICAL findings in every build's job summary.
     needs: publish-image
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
