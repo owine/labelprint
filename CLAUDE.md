@@ -164,9 +164,11 @@ than the labels' total, so a slow check ends as timeouts rather than outlasting 
   `bench`, which times the barcode check of a worst-case label on `ubuntu-26.04-arm` for the PR. Then
   `docker-build` builds each arch on a native runner (`ubuntu-26.04` and
   `ubuntu-26.04-arm`) and smoke-tests it hardened: refuses to start without `LPRINT_URI`, read-only, no caps,
-  non-root, PDF, image and ZPL render, font substitution, cross-site POST refused. The Trivy HIGH/CRITICAL gate runs before
-  anything is pushed. On `main`, `push-image` pushes each arch by digest, `publish-image` joins them and tags
-  `:sha-<long>` (and `:main` if still head), and `code-scanning` uploads Trivy's full SARIF report. Jobs that run PR
+  non-root, PDF, image and ZPL render, font substitution, cross-site POST refused. A Trivy scan (fixable HIGH/CRITICAL)
+  then reports in the job summary. It's advisory and never fails the job: image CVE scans don't gate merges, or a base
+  image that lags its fix would block every PR. On `main`, `push-image` pushes each arch by digest, `publish-image`
+  joins them and tags `:sha-<long>` (and `:main` if still head), and `code-scanning` uploads Trivy's full SARIF report
+  to the Security tab, which is the full picture; `apk-pin-issue` tracks the pins. Jobs that run PR
   code hold no write token. Keep the matrix `runner:` lines in their one-line shape; Renovate's `github-runners`
   manager tracks them.
 - `release-drafter.yml` + `.github/release-drafter.yml`: the shared fleet config from `owine/renovate-config`. The
