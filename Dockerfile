@@ -33,6 +33,10 @@ LABEL org.opencontainers.image.title="labelprint" \
 #   Carrier label PDFs often reference those fonts without embedding them;
 #   with no fonts installed poppler would draw that text as nothing.
 # - fontconfig: how poppler finds those stand-ins
+# - busybox, busybox-binsh, ssl_client: temporary pull-forward pins for
+#   CVE-2026-124747 (alpine:3.25.1 ships 1.38.0-r9; fixed in r12). Remove them
+#   once the base image ships r12 or later; the apk-pin-satisfied issue flags
+#   them when the base reaches the pinned version.
 #
 # APK_CLOSURE is a cache key, not a setting: CI passes a hash of the package
 # set this `apk add` resolves to today, so the layer rebuilds when a
@@ -41,7 +45,10 @@ ARG APK_CLOSURE=
 RUN apk add --no-cache \
     poppler-utils=25.12.0-r1 \
     font-liberation=2.1.5-r2 \
-    fontconfig=2.18.4-r0 && \
+    fontconfig=2.18.4-r0 \
+    busybox=1.38.0-r13 \
+    busybox-binsh=1.38.0-r13 \
+    ssl_client=1.38.0-r13 && \
     # Build the font cache now: the root filesystem is read-only at runtime.
     fc-cache -f && \
     pdftoppm -v
