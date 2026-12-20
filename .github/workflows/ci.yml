@@ -430,7 +430,10 @@ jobs:
     name: apk pin issue
     needs: docker-build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-26.04
+    # A light API/shell job (gh, jq), so it runs on the 1-vCPU ubuntu-slim
+    # container. That label floats (no OS version in it), and Renovate
+    # deliberately doesn't track it. Slim kills a job at 15 min.
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read  # checkout; a job's permissions replace the workflow's
@@ -647,7 +650,10 @@ jobs:
   ci-pass:
     needs: [lint, test, fuzz, docker-build, push-image, publish-image, code-scanning]
     if: always()
-    runs-on: ubuntu-26.04
+    # A light shell job (jq): ubuntu-slim, a floating label Renovate
+    # deliberately doesn't track. Keep the job name; it's the required check.
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
     steps:
       - name: All required jobs passed or were appropriately skipped
         env:
