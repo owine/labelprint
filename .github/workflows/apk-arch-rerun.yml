@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   rerun:
-    uses: owine/renovate-config/.github/workflows/apk-arch-rerun.yml@a07fd2197338b9eff9c9b8aa8179a415b4050b5d # main
+    uses: owine/renovate-config/.github/workflows/apk-arch-rerun.yml@86c51f70f954d7585685b5cbc29c8b2ccc213ccc # main
     with:
       workflow: ci.yml          # the workflow that builds the image on PRs
       dockerfile: Dockerfile
