@@ -132,6 +132,7 @@ refusing the import.
 
 ```sh
 go test -race ./...                                  # PDF tests skip without poppler
+go test -race -count=1 -coverprofile=coverage.out ./... && go tool cover -func=coverage.out  # CI's coverage run
 go test -run '^TestDecodeLiveHeap$' .               # the one test -race leaves out
 UPDATE_FIXTURES=1 go test -run Fixture               # after changing makeLabelPDF
 go test -run '^$' -fuzz '^FuzzZPLPreview$' -fuzztime 5m .  # crashers land in testdata/fuzz/
@@ -159,7 +160,8 @@ than the labels' total, so a slow check ends as timeouts rather than outlasting 
 
 ## CI/CD
 
-- `ci.yml`: lint, `go test`, `fuzz` (30 s each of `FuzzZPLPreview` and `FuzzBarcodeDecode`, one matrix leg each,
+- `ci.yml`: lint, `go test` (fails when total coverage is under `COVERAGE_MIN`, set in that job's "Coverage floor"
+  step), `fuzz` (30 s each of `FuzzZPLPreview` and `FuzzBarcodeDecode`, one matrix leg each,
   alongside the tests; the barcode leg also runs `TestDecodeLiveHeap` without `-race`), and
   `bench`, which times the barcode check of a worst-case label on `ubuntu-26.04-arm` for the PR. Then
   `docker-build` builds each arch on a native runner (`ubuntu-26.04` and

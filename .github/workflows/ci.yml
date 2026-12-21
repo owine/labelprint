@@ -69,6 +69,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
@@ -96,7 +98,21 @@ jobs:
 
       # Most tests call t.Parallel, so this uses every core the runner has.
       - name: Test
-        run: go test -race -count=1 ./...
+        run: go test -race -count=1 -coverprofile=coverage.out ./...
+
+      # A floor, not a target: 2 points under the total when it was set, so
+      # ordinary changes pass and a large untested one doesn't. A profile with
+      # no total fails too.
+      - name: Coverage floor
+        env:
+          COVERAGE_MIN: "91"
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '$1 == "total:" { sub(/%$/, "", $NF); print $NF }')
+          echo "Go coverage: ${total:-unknown}% (minimum ${COVERAGE_MIN}%)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! awk -v total="$total" -v min="$COVERAGE_MIN" 'BEGIN { exit !(total != "" && total + 0 >= min + 0) }'; then
+            echo "::error::Go coverage is ${total:-unknown}%, below the ${COVERAGE_MIN}% minimum (COVERAGE_MIN in ci.yml)"
+            exit 1
+          fi
 
   # zebrash, gozxing and the libraries under them are fed untrusted uploads;
   # half a minute of fuzzing each checks a dependency bump or a change to

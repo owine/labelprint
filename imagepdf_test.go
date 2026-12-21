@@ -316,7 +316,9 @@ func TestScanJPEGCountsEverySOS(t *testing.T) {
 
 // Go's decoder walks every block on every scan and never checks a context,
 // so the scan count is all that bounds a JPEG's decode time. Not parallel:
-// it times the refusal against 50 ms.
+// it times the refusal against 50 ms, or 1 s with coverage on: under -race
+// that counts every byte scanned with an atomic add (about 6x slower), and
+// makes a decode take over 10 s.
 func TestJPEGScanLimit(t *testing.T) {
 	ok := handJPEG(64, 64, 1, true, false, progScans(1, 62)) // 64 scans, AC refinement included
 	if _, _, err := checkImage(ok, kindJPEG); err != nil {
@@ -329,10 +331,14 @@ func TestJPEGScanLimit(t *testing.T) {
 	// missing entropy data.
 	big := handJPEG(4000, 4000, 1, true, false, progScans(1, 63))
 	big = big[:bytes.LastIndex(big, []byte{0xFF, 0xDA})+16]
+	limit := 50 * time.Millisecond
+	if testing.CoverMode() != "" {
+		limit = time.Second
+	}
 	start := time.Now()
 	_, _, err := checkImage(big, kindJPEG)
 	wantUserError(t, err, 415, "couldn't read that image")
-	if d := time.Since(start); d > 50*time.Millisecond {
+	if d := time.Since(start); d > limit {
 		t.Errorf("refusing took %s: it must not decode", d)
 	}
 }
