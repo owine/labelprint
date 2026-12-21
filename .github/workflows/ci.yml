@@ -98,7 +98,36 @@ jobs:
 
       # Most tests call t.Parallel, so this uses every core the runner has.
       - name: Test
-        run: go test -race -count=1 -coverprofile=coverage.out ./...
+        run: go test -race -count=1 ./...
+
+  # Apart from the go test job because -race makes coverage count with atomic
+  # adds, which doubled that job's time. The total is the same without -race.
+  coverage:
+    name: go coverage
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # Why, and why continue-on-error: see the go test job.
+      - name: Pick a reachable apt mirror
+        timeout-minutes: 3
+        continue-on-error: true
+        uses: vegardit/fast-apt-mirror.sh@806c59276adfff2df420124ad5e4587f018c358a  # 1.4.5
+
+      - name: Install poppler (the PDF tests need pdfinfo, pdftoppm, pdfimages, pdftohtml)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+
+      - name: Test with coverage
+        run: go test -count=1 -coverprofile=coverage.out ./...
 
       # A floor, not a target: 2 points under the total when it was set, so
       # ordinary changes pass and a large untested one doesn't. A profile with
@@ -664,7 +693,7 @@ jobs:
   # Stable-named aggregator so a branch ruleset can require one check.
   # Treats skipped as success: PRs skip the push/publish/scan jobs.
   ci-pass:
-    needs: [lint, test, fuzz, docker-build, push-image, publish-image, code-scanning]
+    needs: [lint, test, coverage, fuzz, docker-build, push-image, publish-image, code-scanning]
     if: always()
     # A light shell job (jq): ubuntu-slim, a floating label Renovate
     # deliberately doesn't track. Keep the job name; it's the required check.
