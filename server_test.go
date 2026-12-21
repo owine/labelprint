@@ -25,10 +25,15 @@ type fakeLPrint struct {
 	mu       sync.Mutex
 	requests []*ippMessage
 	nextJob  int
-	// printStatus, if set, fails Print-Job with that status and message.
-	printStatus  uint16
-	printMessage string
-	reasons      []string
+	// printStatus, if set, fails Print-Job with that status and message. A
+	// successful-ok-* status (under 0x0100) still creates the job, and
+	// printUnsupported names the attributes LPrint says it ignored.
+	printStatus      uint16
+	printMessage     string
+	printUnsupported []string
+	// jobsStatus, if set, fails Get-Jobs with that status.
+	jobsStatus uint16
+	reasons    []string
 }
 
 // cancelStates are the jobs Cancel-Job knows, by id: the two Get-Jobs lists
@@ -66,7 +71,7 @@ func (f *fakeLPrint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		resp.strs(tagKeyword, "media-ready", "na_index-4x6_4x6in")
 		resp.str(tagKeyword, "media-default", "na_index-4x6_4x6in")
 	case opPrintJob:
-		if f.printStatus != 0 {
+		if f.printStatus >= 0x0100 {
 			resp = newIPPResponse(f.printStatus, m.RequestID)
 			resp.str(tagText, "status-message", f.printMessage)
 			break
@@ -75,12 +80,22 @@ func (f *fakeLPrint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.nextJob++
 		id := f.nextJob
 		f.mu.Unlock()
-		resp = newIPPResponse(0, m.RequestID)
+		resp = newIPPResponse(f.printStatus, m.RequestID)
+		if len(f.printUnsupported) > 0 { // before the job group (RFC 8011 §4.2.1.2)
+			resp.group(tagUnsupportedGroup)
+			for _, name := range f.printUnsupported {
+				resp.raw(0x10, name, nil) // the out-of-band "unsupported" value
+			}
+		}
 		resp.group(tagJobGroup)
 		resp.integer(tagInteger, "job-id", int32(id))
 		resp.integer(tagEnum, "job-state", 3)
 		resp.str(tagKeyword, "job-state-reasons", "job-incoming")
 	case opGetJobs:
+		if f.jobsStatus != 0 {
+			resp = newIPPResponse(f.jobsStatus, m.RequestID)
+			break
+		}
 		resp = newIPPResponse(0, m.RequestID)
 		for id, st := range []int32{9, 8} {
 			resp.group(tagJobGroup)
@@ -407,6 +422,22 @@ func TestPrintWarnsAboutPrinterState(t *testing.T) {
 	}
 }
 
+// LPrint accepts a job whose media it doesn't know and prints it on the
+// default size. This warning is the only way the user finds out.
+func TestPrintWarnsAboutIgnoredAttributes(t *testing.T) {
+	t.Parallel()
+	fake, h := newTestServer(t)
+	fake.printStatus, fake.printUnsupported = 0x0001, []string{"media", "print-scaling"}
+	rec, out := post(t, h, "/api/print", "a.zpl", []byte("^XA^XZ"), map[string]string{"media": "na_index-4x6_4x6in"})
+	if rec.Code != 200 {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	want := "job 1: successful-ok-ignored-or-substituted-attributes (media, print-scaling)"
+	if w, _ := out["warnings"].([]any); len(w) != 1 || w[0] != want {
+		t.Fatalf("warnings = %v, want %q", out["warnings"], want)
+	}
+}
+
 func TestPrintWhenLPrintDown(t *testing.T) {
 	t.Parallel()
 	_, h := newTestServer(t, func(c *config) { c.LPrintURI = "ipp://127.0.0.1:1/ipp/print/x" })
@@ -729,6 +760,39 @@ func TestJobsEndpoint(t *testing.T) {
 	req := fake.requests[0]
 	if got := opAttr(req, "which-jobs").str(); got != "all" {
 		t.Errorf("which-jobs = %q", got)
+	}
+}
+
+func TestJobsEndpointWhenIPPFails(t *testing.T) {
+	t.Parallel()
+	get := func(h http.Handler) (int, string) {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/jobs", nil))
+		var out struct{ Error string }
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out.Error
+	}
+	fake, h := newTestServer(t)
+	fake.jobsStatus = 0x0507
+	if code, msg := get(h); code != http.StatusBadGateway || msg != "lprint said server-error-busy" {
+		t.Errorf("ipp error: %d %q", code, msg)
+	}
+	_, h = newTestServer(t, func(c *config) { c.LPrintURI = "ipp://127.0.0.1:1/ipp/print/x" })
+	if code, msg := get(h); code != http.StatusBadGateway || !strings.Contains(msg, "can't reach lprint at 127.0.0.1:1") {
+		t.Errorf("lprint down: %d %q", code, msg)
+	}
+}
+
+func TestQueueName(t *testing.T) {
+	t.Parallel()
+	for uri, want := range map[string]string{
+		"ipp://192.0.2.10:8000/ipp/print/Zebra-GX420t": "Zebra-GX420t",
+		"ipp://192.0.2.10":               "ipp://192.0.2.10",               // no path
+		"ipp://192.0.2.10/ipp/print/%zz": "ipp://192.0.2.10/ipp/print/%zz", // unparseable: shown as is
+	} {
+		if got := queueName(uri); got != want {
+			t.Errorf("queueName(%q) = %q, want %q", uri, got, want)
+		}
 	}
 }
 

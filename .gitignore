@@ -11,6 +11,9 @@ docs/plans/
 # go build output
 /labelprint
 
+# coverage profile (go test -coverprofile)
+/coverage.out
+
 # real labels have names and addresses in them — never commit samples
 *.zpl
 !testdata/*.zpl
