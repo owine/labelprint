@@ -1,4 +1,4 @@
-_extends: owine/renovate-config:/release-drafter.yml
+_extends: owine/renovate-config:/release-drafter-v8.yml
 footer: |
 
   ### Use this release
