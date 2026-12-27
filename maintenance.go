@@ -71,13 +71,15 @@ func (s *server) handleMaintenance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Copies and media stay unset, as for uploaded ZPL (see buildJobs).
+	// Copies and media stay unset, as for uploaded ZPL (see buildJobs), and
+	// ZPL_LABEL_TOP applies: neither document sets ^LT or ^PO, so both would
+	// print with the last job's.
 	pr := printRequest{
 		JobName: act.JobName,
 		User:    s.requestUser(r),
 		Format:  kindZPL.mimeType(),
 		Copies:  1,
-		Data:    []byte(doc),
+		Data:    s.cfg.ZPLLabelTop.apply([]byte(doc)),
 	}
 	s.printMu.Lock()
 	job, warning, err := s.ipp.printJob(r.Context(), pr)

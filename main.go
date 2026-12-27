@@ -25,6 +25,7 @@ type config struct {
 	DefaultMedia string
 	DPI          int
 	UserHeader   string
+	ZPLLabelTop  *zplLabelTop // nil: raw ZPL is sent byte for byte
 }
 
 func loadConfig() (config, error) {
@@ -45,6 +46,10 @@ func loadConfig() (config, error) {
 	c.MaxPages = envInt("MAX_PAGES", 50, 1, 500, &errs)
 	c.MaxCopies = envInt("MAX_COPIES", 100, 1, 999, &errs)
 	c.DPI = envInt("RENDER_DPI", 203, 72, 600, &errs)
+	var err error
+	if c.ZPLLabelTop, err = parseZPLLabelTop(env("ZPL_LABEL_TOP", "")); err != nil {
+		errs = append(errs, err)
+	}
 	return c, errors.Join(errs...)
 }
 

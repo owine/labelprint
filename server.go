@@ -325,7 +325,7 @@ type previewResponse struct {
 	// preview never blocks printing: the printer interprets the zpl itself.
 	PreviewError string `json:"previewError,omitempty"`
 	// zpl only: its ^PW/^LL are bigger than the selected labels, or look made
-	// for 300 dpi. A warning, never a block: the zpl still prints unchanged.
+	// for 300 dpi. A warning, never a block: the zpl still prints as it is.
 	FitWarning string `json:"fitWarning,omitempty"`
 	// png, jpeg and gif: the image's pixels and the ppi it's sized by. The
 	// rest of the reply is a one-page pdf's.
@@ -678,7 +678,8 @@ func (s *server) buildJobs(ctx context.Context, up *upload, copies int, media, u
 		// ignores `copies`, so copies are made here: the same ZPL, repeated.
 		// Media isn't sent either — the ZPL itself sets the label size.
 		base.Format, base.Media, base.Copies = kindZPL.mimeType(), "", 1
-		base.Data = repeatZPL(up.Data, copies)
+		// ZPL_LABEL_TOP goes in first, so every copy gets it.
+		base.Data = repeatZPL(s.cfg.ZPLLabelTop.apply(up.Data), copies)
 		if copies > 1 {
 			base.JobName = fmt.Sprintf("%s ×%d", up.Filename, copies)
 		}

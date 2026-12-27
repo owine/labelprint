@@ -844,7 +844,7 @@ function renderPreview(e) {
   grid.classList.toggle('pdf-mode', paged(r.kind));
   note.classList.remove('err');
   imageNote(r);
-  // zpl only, and never a block: the zpl is sent unchanged whatever its size
+  // zpl only, and never a block: the zpl is sent whatever its size
   const warning = $('preview-warning');
   warning.textContent = r.fitWarning || '';
   warning.hidden = !r.fitWarning;
@@ -856,7 +856,7 @@ function renderPreview(e) {
     const n = r.labels || 0;
     const count = `${n} label${n === 1 ? '' : 's'}`;
     if (r.previewError) {
-      note.textContent = `${count} · no preview: ${r.previewError}. printing still sends the zpl unchanged.`;
+      note.textContent = `${count} · no preview: ${r.previewError}. printing isn't affected.`;
     } else {
       const shown = r.pages.length;
       note.textContent = `${count} · drawn here at ${r.widthIn} × ${r.heightIn} in, an emulation of the printer ` +

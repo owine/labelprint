@@ -15,8 +15,8 @@ import (
 
 // zplRenderer draws ZPL as PNG for the preview using zebrash, a pure-Go
 // emulation of the ZPL engine (no outside service, unlike Labelary). It's a
-// preview only: the printer always gets the original ZPL, so a label zebrash
-// draws imperfectly still prints right.
+// preview only: the printer draws the ZPL itself, so a label zebrash draws
+// imperfectly still prints right.
 type zplRenderer struct {
 	dpi     int
 	dpmm    int // dots per mm, what zebrash works in; 203 dpi ≈ 8 dpmm
@@ -116,7 +116,7 @@ const (
 
 // fitWarning says when the zpl's own ^PW/^LL are bigger than the selected
 // labels, so it would be cut off at the side or print across the gap onto
-// the next label. It only warns: the zpl is always sent unchanged. No
+// the next label. It only warns: nothing is resized or refused. No
 // ^PW/^LL, or no media size, means nothing to compare.
 func (z *zplRenderer) fitWarning(data []byte, media labelSize) string {
 	if media.WidthMm <= 0 || media.HeightMm <= 0 {
