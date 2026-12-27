@@ -26,6 +26,7 @@ example stack. The repo is public: keep real hostnames, addresses and deployment
 | `bitmap.go` | gray-image helpers: threshold, rotate, trim, centre |
 | `zpl.go` | ZPL preview via zebrash (`github.com/Gobbo89/zebrash`; zebrash and gozxing are the module dependencies): panic recovery, timeout, canvas from `^PW`/`^LL` or the media |
 | `zpltrack.go` | ZPL tracking numbers from `^BC`/`^B3` field data (Code 128 invocation codes applied); `^FH`, `^FN` and `^DF` skipped |
+| `zpltop.go` | `ZPL_LABEL_TOP`: parses it, and inserts `^LT` (and `^PO`) after each `^XA` of raw ZPL on its way to the printer |
 | `classify.go` | tracking numbers by format, in rank order: UPS `1Z`, USPS IMpb (GS1 split or by length), FedEx Ground/Express, USPS plain. Never plain 12/15 digits. The FedEx lengths and slices are from third-party sources, not a FedEx-published spec |
 | `barcode.go` | the barcode check's decode with gozxing (`github.com/makiuchi-d/gozxing`): whole image, row bands, column bands, QR, early stop on rank 1–2; per label a size guard, downscale and `recover` |
 | `check.go` | the check store behind `GET /api/check/{token}`: tokens, TTL, cap, budget, one decode slot with a 2 s timeout, cancelling a token nobody polls |
@@ -47,6 +48,14 @@ Verified against the live LPrint (Get-Printer-Attributes) and the LPrint/PAPPL s
 - `page-ranges` isn't a job-creation attribute, so ranges are applied at render time.
 - LPrint's ZPL driver (`lprint_zpl_printfile`) copies raw data through once and **ignores `copies`**. ZPL copies are
   made by repeating the document in a single job. Don't "fix" this by sending `copies`.
+- `^LT` and `^PO` stay set on the printer after a job (for `^PO`, Zebra's guide: "retained until another ^PO command is
+  received, or the printer is turned off"). LPrint's raster jobs send their own (`^POI`, and `^LT` from the queue's
+  top offset); raw ZPL inherits them. `ZPL_LABEL_TOP` (opt-in) therefore gives every format an explicit `^LT` and
+  `^PO`, whichever way up it is. It applies only where a job is sent: `buildJobs`, before `repeatZPL`, and
+  `handleMaintenance`. The preview, fit warning and tracking use the upload. Off, the bytes sent are the upload's. It
+  never fails a print: a format with its own `^LT` or `^DF` is left alone (its `^PO` still carries on to the next), and
+  so is a whole file with `~DY`, `^JU` (`^JUS` would save an earlier format's `^LT` to the printer) or a `^CC`/`~CC`
+  to anything but `^`.
 - PAPPL's image path does honour `copies`, `print-scaling` and auto-rotation, so the PNG labels made from PDFs and images rely on
   them.
 - PDF labels are thresholded to pure black/white at the printer's dots, so PAPPL's dither never sees gray.
@@ -137,6 +146,7 @@ go test -run '^TestDecodeLiveHeap$' .               # the one test -race leaves 
 UPDATE_FIXTURES=1 go test -run Fixture               # after changing makeLabelPDF
 go test -run '^$' -fuzz '^FuzzZPLPreview$' -fuzztime 5m .  # crashers land in testdata/fuzz/
 go test -run '^$' -fuzz '^FuzzBarcodeDecode$' -fuzztime 5m .
+go test -run '^$' -fuzz '^FuzzZPLLabelTop$' -fuzztime 5m .
 go test -run '^$' -bench '^BenchmarkDecodeLabel$' .         # one worst-case label's barcode check
 docker buildx build --platform linux/arm64 -t labelprint:test --load .
 docker run --rm -p 8080:8080 --read-only --cap-drop ALL --tmpfs /tmp labelprint:test
@@ -161,9 +171,9 @@ than the labels' total, so a slow check ends as timeouts rather than outlasting 
 ## CI/CD
 
 - `ci.yml`: lint, `go test`, `coverage` (the tests again without `-race`, which makes coverage slow; fails when the
-  total is under `COVERAGE_MIN`, set in its "Coverage floor" step), `fuzz` (30 s each of `FuzzZPLPreview` and
-  `FuzzBarcodeDecode`, one matrix leg each, alongside the tests; the barcode leg also runs `TestDecodeLiveHeap` without `-race`), and
-  `bench`, which times the barcode check of a worst-case label on `ubuntu-26.04-arm` for the PR. Then
+  total is under `COVERAGE_MIN`, set in its "Coverage floor" step), `fuzz` (30 s each of `FuzzZPLPreview`,
+  `FuzzBarcodeDecode` and `FuzzZPLLabelTop`, one matrix leg each, alongside the tests; the barcode leg
+  also runs `TestDecodeLiveHeap` without `-race`), and `bench`, which times the barcode check of a worst-case label on `ubuntu-26.04-arm` for the PR. Then
   `docker-build` builds each arch on a native runner (`ubuntu-26.04` and
   `ubuntu-26.04-arm`) and smoke-tests it hardened: refuses to start without `LPRINT_URI`, read-only, no caps,
   non-root, PDF, image and ZPL render, font substitution, cross-site POST refused. A Trivy scan (fixable HIGH/CRITICAL)

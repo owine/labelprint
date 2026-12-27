@@ -23,7 +23,7 @@ drives should work; set `RENDER_DPI` to match.
 
 | file | how it's detected | what LPrint receives |
 |---|---|---|
-| ZPL | `.zpl`, or any file containing `^XA` … `^XZ` (`.txt` must contain one) | the bytes, unchanged, as `application/vnd.zebra-zpl` |
+| ZPL | `.zpl`, or any file containing `^XA` … `^XZ` (`.txt` must contain one) | the bytes, unchanged (unless you set [`ZPL_LABEL_TOP`](#vertical-position-of-raw-zpl)), as `application/vnd.zebra-zpl` |
 | PDF | `%PDF-` header | one job per label: the label boxes found on each page (or chosen in the preview), each a pure black/white PNG exactly the label's size, `print-scaling=fit` and the chosen `media` |
 | PNG / JPEG / GIF | magic bytes | as for a PDF: the image is taken as a one-page PDF (see [Images](#images)), so each label is a pure black/white PNG exactly the label's size, `print-scaling=fit` and the chosen `media` |
 
@@ -57,14 +57,14 @@ The preview is drawn in the container too, for up to 12 pages or labels:
   handles MaxiCode, PDF417, Code 128, EAN-8/13, `^GF` graphics and more. That's the maintained fork: the original
   [ingridhq/zebrash](https://github.com/ingridhq/zebrash) stopped getting updates in 2026, and the fork carries its
   bug fixes and limits for malformed ZPL. It's an emulation, so fonts can differ slightly from
-  the printer's; the printer always gets the original ZPL. The canvas uses the label's own `^PW`/`^LL` when set, and
+  the printer's; the printer draws the ZPL itself. The canvas uses the label's own `^PW`/`^LL` when set, and
   the size dropdown otherwise. Labels drawn with `^POI` (printed rotated 180°) are shown upright. If zebrash can't
   draw a label, the page says why and shows the source; printing isn't affected.
 - **ZPL that doesn't fit** gets a warning above the preview: when the largest `^LL` in the file is more than 2%
   longer than the label size in the dropdown at `RENDER_DPI` (a 4×8 or 4×6.75 doc-tab label on 4×6 stock), the
   largest `^PW` is wider by more than 2% or 0.12 in, whichever is larger (so a head-width `^PW832` on 4 in labels
-  passes), or the `^PW` looks like a 300 dpi label on a 203 dpi printer. The ZPL is still sent unchanged and print
-  stays enabled; ZPL without `^PW`/`^LL` isn't checked.
+  passes), or the `^PW` looks like a 300 dpi label on a 203 dpi printer. The warning changes nothing in the ZPL, and
+  print stays enabled; ZPL without `^PW`/`^LL` isn't checked.
 - **PDFs** show each page at 96 dpi with its label boxes drawn over it, and the labels cut from those boxes exactly as
   they'll be sent: black and white at `RENDER_DPI`, turned and fitted to the label size.
 - **Images** (PNG, JPEG, GIF) are previewed like a one-page PDF: the image with its label boxes, the labels exactly
@@ -213,8 +213,8 @@ the ZPL's own `^BC` (Code 128) and `^B3` (Code 39) fields and shows "tracking ·
 ## Feeding, test label and calibrating
 
 **Feed a label** in the header feeds one blank label. It's sent as an ordinary ZPL job through LPrint, so it shows up
-in LPrint's job list. The ZPL is fixed on the server (a one-dot box, `^XA^FO0,0^GB1,1,1^FS^XZ`), so the endpoint
-can't be used to send arbitrary ZPL.
+in LPrint's job list. The ZPL is fixed on the server (a one-dot box, `^XA^FO0,0^GB1,1,1^FS^XZ`, plus
+`ZPL_LABEL_TOP`'s commands if that's set), so the endpoint can't be used to send arbitrary ZPL.
 
 **Test label** prints a reference for tuning darkness and speed: PDF417 with a 2-dot module, Code 128 at 2, 3 and 4
 dots, a MaxiCode, a grid of 1-dot lines and a solid block. Like feed, it's ZPL generated on the server, laid out for
@@ -330,12 +330,47 @@ All settings are environment variables. Only `LPRINT_URI` is required.
 | `MAX_PAGES` | `50` | most PDF pages one print may send |
 | `MAX_COPIES` | `100` | |
 | `RENDER_DPI` | `203` | resolution of PDF labels and ZPL previews. Match the printer |
+| `ZPL_LABEL_TOP` | *(off)* | `<upright>,<inverted>` in dots, e.g. `-4,-12`: the `^LT` that raw ZPL prints with, each from -120 to 120. Specific to your printer and labels; see [Vertical position of raw ZPL](#vertical-position-of-raw-zpl) |
 | `GOMEMLIMIT` | `400MiB` (set in the image) | Go's heap limit, under the example's 512 MB `mem_limit`. Raise the two together |
 | `USER_HEADER` | *(off)* | a request header your auth proxy sets to the signed-in user (Authelia: `Remote-User`), shown as the job's user in LPrint. Only set it if the proxy always overwrites that header |
 | `LISTEN_ADDR` | `:8080` | |
 
 The size list comes from LPrint's `media-supported`; the `roll_max`/`roll_min` range entries are left out. Sizes in
 `media-ready` are marked "loaded".
+
+### Vertical position of raw ZPL
+
+PDF and image labels don't need this: LPrint positions them with the queue's own top offset. Raw ZPL goes through
+LPrint untouched, so it prints at whatever `^LT` (label top) the last job left on the printer. That can suit labels
+printed one way up and not the other. If your ZPL labels sit slightly too high or low, set `ZPL_LABEL_TOP` to the
+`^LT` for upright (`^PON`) and inverted (`^POI`) labels.
+
+**Finding the values.** They depend on the printer, its calibration and the label stock, so measure your own. Save
+this as a `.zpl` file (it's for 4×6 in labels at 203 dpi; for others, change `^PW`, `^LL` and the box to suit) and
+print it. Then change `^PON` to `^POI` and print it again:
+
+```
+^XA^PON^LT0^PW812^LL1218^LH0,0
+^FO20,20^GB772,1178,3^FS
+^FO60,60^A0N,50,50^FDTOP^FS
+^XZ
+```
+
+On each label, compare the margin above the box with the one below it, reading the label the right way up. Change the
+number after `^LT` by half the difference and print again until they match. 8 dots is 1 mm at 203 dpi. For `^PON`, a
+higher `^LT` moves the box down, away from its top edge; for `^POI` it moves the box up. The two final numbers are the
+setting: `^PON` first, then `^POI`. A label with its own `^LT` is never changed, so this works with the setting on or
+off.
+
+**What it changes.** Only what's sent to the printer, never the preview. After each `^XA`, labelprint inserts `^LT`
+with the value for that label's orientation, and `^PON` or `^POI` if the label has no `^PO`. The printer keeps the last
+`^PO` it was sent, so such a label could otherwise come out upside down after another job. Feed and the test label get
+the same. Some ZPL is left as it is:
+
+- a label with its own `^LT`, or a stored template (`^DF`);
+- a whole file containing `^JU` (it can save the printer's settings, and the inserted `^LT` with them), `~DY` (it may
+  hold binary data), or a `^CC` or `~CC` that changes the command prefix. `~CC^`, which many Windows drivers start
+  files with, changes nothing and is fine.
 
 ## Running it
 
